@@ -31,23 +31,25 @@
             else caseNodes.push(n);
         });
 
+        const hasCaseContent = caseNodes.some(n => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim().length > 0));
+
         const wrap = document.createElement('div');
         wrap.className = 'sec-tabs';
 
         const bar = document.createElement('div');
         bar.className = 'sec-tab-bar';
         bar.innerHTML =
-            `<button type="button" class="sec-tab-btn active" data-sec-tab="ejemplo">💡 Ejemplo del caso</button>` +
-            `<button type="button" class="sec-tab-btn" data-sec-tab="teoria">📖 Teoría y fundamento</button>` +
+            (hasCaseContent ? `<button type="button" class="sec-tab-btn active" data-sec-tab="ejemplo">💡 Ejemplo del caso</button>` : '') +
+            `<button type="button" class="sec-tab-btn ${hasCaseContent ? '' : 'active'}" data-sec-tab="teoria">📖 Teoría y fundamento</button>` +
             `<button type="button" class="sec-tab-btn" data-sec-tab="guia">🧭 Guía y plantilla</button>`;
 
         const pEj = document.createElement('div');
-        pEj.className = 'sec-tab-panel active';
+        pEj.className = `sec-tab-panel ${hasCaseContent ? 'active' : ''}`;
         pEj.dataset.secPanel = 'ejemplo';
         caseNodes.forEach(n => pEj.appendChild(n));
 
         const pTeo = document.createElement('div');
-        pTeo.className = 'sec-tab-panel';
+        pTeo.className = `sec-tab-panel ${hasCaseContent ? '' : 'active'}`;
         pTeo.dataset.secPanel = 'teoria';
         if (introNode) pTeo.appendChild(introNode);
         teoriaNodes.forEach(n => pTeo.appendChild(n));
@@ -60,7 +62,8 @@
             pGuia.appendChild(guideNode);
         }
 
-        wrap.append(bar, pEj, pTeo, pGuia);
+        if (hasCaseContent) wrap.append(bar, pEj, pTeo, pGuia);
+        else wrap.append(bar, pTeo, pGuia);
         h3.after(wrap);
     }
 

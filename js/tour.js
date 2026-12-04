@@ -58,16 +58,16 @@
     tour.addStep({
         id: 'step-gantt',
         title: '📊 1. Planifica en el Gantt (Obligatorio)',
-        text: 'Antes de marcar criterios en una fase, el <b>👑 Líder de grupo</b> debe definir las actividades, fechas, días y responsables (<i>conjunta</i> o <i>particular</i>) aquí y aprobar la fase.',
-        attachTo: { element: '[data-action="open-gantt"]', on: 'bottom' },
+        text: 'Antes de marcar criterios en una fase, el <b>👑 Líder de grupo</b> debe definir las actividades, fechas, días y responsables (<i>conjunta</i> o <i>particular</i>) en <b>Gantt</b> y aprobar la fase.',
+        attachTo: { element: () => window.innerWidth > 992 ? '#appSidebar [data-action="open-gantt"]' : '#sidebarToggleBtn', on: 'bottom' },
         buttons: [backBtn, nextBtn]
     });
 
     tour.addStep({
         id: 'step-qr',
         title: '📱 2. Comparte sin solapamientos',
-        text: 'Usa <b>QR</b> (incluso QR Dinámico animado para paquetes grandes) o <b>Respaldo (.json)</b> para acoplar los avances de cada compañero sin borrar el trabajo de los demás.',
-        attachTo: { element: '[data-action="open-qr"]', on: 'bottom' },
+        text: 'Usa <b>QR</b> (incluso QR Dinámico animado para paquetes grandes) o <b>Respaldo (.json)</b> desde el menú para acoplar los avances de cada compañero sin borrar el trabajo de los demás.',
+        attachTo: { element: () => window.innerWidth > 992 ? '#appSidebar [data-action="open-qr"]' : '#sidebarToggleBtn', on: 'bottom' },
         buttons: [
             backBtn,
             { text: '🚀 ¡Listo, empezar!', action: () => tour.complete() }
