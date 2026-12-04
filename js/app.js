@@ -176,9 +176,7 @@
 
             const wizStepPill = t.closest('[data-wiz-step]');
             if (wizStepPill) {
-                g.GuiaWizard.saveDraftFromCurrentStep();
-                g.GuiaWizard.setStep(Number(wizStepPill.dataset.wizStep));
-                g.GuiaWizard.renderWizardStep();
+                g.GuiaWizard.goToStep(Number(wizStepPill.dataset.wizStep));
                 return;
             }
 
@@ -221,16 +219,18 @@
                 if (act === 'open-wizard') g.GuiaWizard.openWizard(1);
                 else if (act === 'skip-wizard') g.GuiaWizard.skipWizard();
                 else if (act === 'wiz-prev') {
-                    g.GuiaWizard.saveDraftFromCurrentStep();
-                    if (g.GuiaWizard.getStep() > 1) { g.GuiaWizard.setStep(g.GuiaWizard.getStep() - 1); g.GuiaWizard.renderWizardStep(); }
+                    g.GuiaWizard.goToStep(g.GuiaWizard.getStep() - 1);
                 } else if (act === 'wiz-next') {
-                    if (g.GuiaWizard.getStep() < 5) { g.GuiaWizard.saveDraftFromCurrentStep(); g.GuiaWizard.setStep(g.GuiaWizard.getStep() + 1); g.GuiaWizard.renderWizardStep(); }
+                    if (g.GuiaWizard.getStep() < 5) g.GuiaWizard.goToStep(g.GuiaWizard.getStep() + 1);
                     else g.GuiaWizard.finishWizard();
                 } else if (act === 'wiz-add-student') {
                     const n = document.getElementById('wizStudNombre').value.trim();
                     const a = document.getElementById('wizStudApellido').value.trim();
                     const c = document.getElementById('wizStudCedula').value.trim();
-                    if (g.GuiaModals.registerStudentRecord(g.GuiaWizard.getDraft().linea, n, a, c)) g.GuiaWizard.renderWizardStep();
+                    if (g.GuiaModals.registerStudentRecord(g.GuiaWizard.getDraft().linea, n, a, c)) {
+                        g.GuiaWizard.clearError();
+                        g.GuiaWizard.renderWizardStep();
+                    }
                 } else if (act === 'clear-search') g.GuiaHydrate.clearSearch();
                 else if (act === 'toggle-marco') document.getElementById('marcoComun')?.classList.toggle('open');
                 else if (act === 'toggle-todas') toggleTodas();
@@ -273,6 +273,12 @@
             }
         });
 
+        document.addEventListener('input', (e) => {
+            if (e.target.classList && e.target.classList.contains('wiz-invalid')) {
+                e.target.classList.remove('wiz-invalid');
+            }
+        });
+
         document.addEventListener('change', (e) => {
             const t = e.target;
             if (t.id === 'importJsonFile') {
@@ -307,7 +313,7 @@
         const onbd = g.GuiaStore.getState(g.GuiaStore.K_ONBOARD, null);
         const startLine = hashMatch ? Number(hashMatch[1]) : ((onbd && onbd.completado && onbd.linea) ? Number(onbd.linea) : 1);
         selectLinea(startLine, true, () => {
-            if (!onbd || !onbd.completado) g.GuiaWizard.openWizard(1);
+            if (!onbd || !onbd.completado || onbd.skipped) g.GuiaWizard.openWizard(1);
         });
     }
 

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'guia-telematica-v3-';
-const CACHE_NAME = CACHE_PREFIX + '5';
+const CACHE_NAME = CACHE_PREFIX + '6';
 const PRECACHE_URLS = [
   './',
   './index.html',

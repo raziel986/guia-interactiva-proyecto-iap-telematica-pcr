@@ -317,17 +317,33 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
     header.hero .subtitle { font-size: 0.9rem; }
     header.hero .credits { font-size: 0.76rem; }
 
-    .topbar { position: static; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
-    .topbar-inner { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; }
+    .topbar { position: static; box-shadow: 0 1px 6px rgba(0,0,0,0.06); max-width: 100%; }
+    .topbar-inner { flex-direction: column; align-items: stretch; padding: 10px 12px; gap: 8px; max-width: 100%; }
+    .topbar-inner > * { min-width: 0; max-width: 100%; }
     .search-wrap { max-width: none; flex: 1 1 auto; width: 100%; }
     .search-wrap input { font-size: 16px; padding: 10px 36px 10px 12px; min-height: 42px; }
     .topbar-actions {
-        flex-wrap: nowrap; overflow-x: auto; padding: 2px 0 4px;
-        -webkit-overflow-scrolling: touch; scrollbar-width: none;
-        scroll-snap-type: x proximity;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+        min-width: 0;
+        overflow: visible;
+        padding: 0;
     }
-    .topbar-actions::-webkit-scrollbar { display: none; }
-    .btn-ui { flex: 0 0 auto; font-size: 0.8rem; padding: 8px 12px; min-height: 40px; scroll-snap-align: start; }
+    .topbar-actions .btn-ui {
+        width: 100%;
+        min-width: 0;
+        white-space: normal;
+        text-align: center;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.78rem;
+        line-height: 1.2;
+        padding: 8px 8px;
+        min-height: 40px;
+    }
 
     .container { padding: 14px 12px 44px; }
 
@@ -346,7 +362,7 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
     .trace-header { padding: 12px 14px; flex-wrap: wrap; }
     .trace-body { padding: 12px 14px; }
 
-    .phase-stepper { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .phase-stepper { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; scrollbar-width: none; max-width: 100%; min-width: 0; }
     .phase-stepper::-webkit-scrollbar { display: none; }
     .step-pill { flex: 0 0 auto; padding: 8px 12px; min-height: 40px; font-size: 0.78rem; }
 
@@ -365,7 +381,8 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
     .sec-intro { padding: 10px 12px; }
     .sec-intro p, .tema p { font-size: 0.89rem; }
     .teoria, .ejemplo { padding: 12px 14px; min-width: 0; max-width: 100%; overflow-x: hidden; }
-    .sec-tab-bar { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .sec-tabs { min-width: 0; max-width: 100%; }
+    .sec-tab-bar { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; max-width: 100%; min-width: 0; }
     .sec-tab-bar::-webkit-scrollbar { display: none; }
     .sec-tab-btn { flex: 1 0 auto; font-size: 0.78rem; padding: 8px 10px; min-height: 40px; text-align: center; white-space: nowrap; }
 
@@ -420,7 +437,7 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
 }
 
 @media (max-width: 480px) {
-    .topbar-actions .btn-ui { font-size: 0.75rem; padding: 7px 11px; }
+    .topbar-actions .btn-ui { font-size: 0.74rem; padding: 7px 6px; }
     .fase-header h2 { font-size: 0.98rem; }
     .tema { padding: 12px; }
     .card-grid { gap: 10px; }
