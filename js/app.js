@@ -307,6 +307,7 @@
                 else if (act === 'open-gantt') g.GuiaModals.openGanttModal();
                 else if (act === 'open-report') g.GuiaModals.openReportModal();
                 else if (act === 'open-backup') g.GuiaModals.openBackupModal();
+                else if (act === 'start-tour') g.GuiaTour?.startTour?.();
                 else if (act === 'open-qr') g.GuiaModals.openQrModal('sync');
                 else if (act === 'qr-download') g.GuiaModals.downloadQrPng();
                 else if (act === 'qr-copy-link') g.GuiaModals.copyQrLink();

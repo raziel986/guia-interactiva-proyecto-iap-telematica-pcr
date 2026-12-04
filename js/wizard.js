@@ -247,7 +247,9 @@
         g.GuiaStore.ensureGanttData(finalData.linea);
 
         document.getElementById('wizardOverlay').classList.remove('open');
-        g.GuiaApp.selectLinea(finalData.linea, true);
+        g.GuiaApp.selectLinea(finalData.linea, true, () => {
+            setTimeout(() => g.GuiaTour?.maybeStartFirstUseTour?.(), 450);
+        });
         g.GuiaApp.showToast('🎓 Proyecto configurado correctamente');
     }
 
