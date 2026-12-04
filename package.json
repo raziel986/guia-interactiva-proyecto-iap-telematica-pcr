@@ -1,0 +1,11 @@
+{
+  "name": "guia-telematica-v3",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Guía Interactiva PNFI en Telemática (IAP) - PWA modular offline",
+  "dependencies": {
+    "chart.js": "^4.4.7",
+    "frappe-gantt": "^0.6.1",
+    "jspdf": "^4.2.1"
+  }
+}

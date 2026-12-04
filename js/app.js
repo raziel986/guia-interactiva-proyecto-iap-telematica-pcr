@@ -1,0 +1,321 @@
+(function (g) {
+    'use strict';
+
+    let activeLinea = 1;
+    let todasAbiertas = false;
+    let deferredInstallPrompt = null;
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        if (!t) return;
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function updateProgressUI(ln) {
+        const { activeId, phaseStats, groupStats } = g.GuiaStore;
+        for (let f = 1; f <= 7; f++) {
+            const st = phaseStats(ln, f, activeId(ln));
+            const gr = groupStats(ln, f);
+            const cntEl = document.getElementById(`chkCount_L${ln}_F${f}`);
+            const pillEl = document.getElementById(`fasePill_L${ln}_F${f}`);
+            const qpPct = document.getElementById(`qpPct_L${ln}_F${f}`);
+            const qpPill = document.getElementById(`qpPill_L${ln}_F${f}`);
+            if (cntEl) cntEl.textContent = `${st.done}/${st.total} completados`;
+            if (pillEl) pillEl.textContent = `${st.done}/${st.total} ✓ (${gr.pct}%)`;
+            if (qpPct) qpPct.textContent = `${gr.pct}%`;
+            if (qpPill) qpPill.classList.toggle('done', gr.pct === 100);
+        }
+        if (Number(ln) === Number(activeLinea)) g.GuiaModals.renderProjectBanner();
+    }
+
+    function applyChecksForActive(ln) {
+        const { activeId, checksOf } = g.GuiaStore;
+        const saved = checksOf(ln, activeId(ln));
+        if (Number(ln) === activeLinea) {
+            document.querySelectorAll(`input[data-line="${ln}"]`).forEach(cb => {
+                cb.checked = !!saved[cb.id];
+            });
+        }
+        updateProgressUI(ln);
+    }
+
+    function onCheckChange(ln, fnum) {
+        const { activeId, checksOf, saveChecks } = g.GuiaStore;
+        const sid = activeId(ln);
+        const saved = checksOf(ln, sid);
+        document.querySelectorAll(`input[data-line="${ln}"][data-fase="${fnum}"]`).forEach(cb => {
+            saved[cb.id] = cb.checked;
+        });
+        saveChecks(ln, sid, saved);
+        updateProgressUI(ln);
+    }
+
+    function selectLinea(num, skipScroll, onDone) {
+        activeLinea = Number(num) || 1;
+        g.GuiaHydrate.mountLinea(activeLinea, () => {
+            g.GuiaHydrate.clearSearch();
+            todasAbiertas = false;
+            const btnExp = document.getElementById('btnExpandir');
+            if (btnExp) btnExp.textContent = '📖 Expandir todas las fases';
+            if (history.replaceState) history.replaceState(null, '', '#L' + activeLinea);
+            applyChecksForActive(activeLinea);
+            g.GuiaModals.renderProjectBanner();
+            if (!skipScroll) {
+                const target = document.getElementById('linea' + activeLinea);
+                if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (typeof onDone === 'function') onDone();
+        });
+    }
+
+    function jumpToFase(ln, fnum) {
+        const openIt = () => {
+            const el = document.getElementById('fase' + fnum + '_L' + ln);
+            if (!el) return;
+            el.classList.add('open');
+            const hdr = el.querySelector('.fase-header');
+            if (hdr) hdr.setAttribute('aria-expanded', 'true');
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        };
+        if (activeLinea !== ln) selectLinea(ln, true, openIt);
+        else openIt();
+    }
+
+    function toggleTodas() {
+        todasAbiertas = !todasAbiertas;
+        const panel = document.getElementById('lineaPanel' + activeLinea);
+        if (!panel) return;
+        panel.querySelectorAll('.fase').forEach(f => {
+            f.classList.toggle('open', todasAbiertas);
+            const h = f.querySelector('.fase-header');
+            if (h) h.setAttribute('aria-expanded', todasAbiertas ? 'true' : 'false');
+        });
+        const btnExp = document.getElementById('btnExpandir');
+        if (btnExp) btnExp.textContent = todasAbiertas ? '📕 Colapsar todas las fases' : '📖 Expandir todas las fases';
+    }
+
+    function toggleEjemplo(btn) {
+        if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent.trim();
+        const extra = btn.nextElementSibling;
+        if (extra && extra.classList.contains('ejemplo-extra')) {
+            extra.classList.toggle('mostrar');
+            btn.textContent = extra.classList.contains('mostrar') ? '⛔ Ocultar detalle' : btn.dataset.origLabel;
+        }
+    }
+
+    function copyTemplate(btn) {
+        const pre = btn.closest('.guide-tpl')?.querySelector('.tpl-pre');
+        if (!pre) return;
+        const txt = pre.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => showToast('📋 Plantilla copiada al portapapeles'));
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = txt; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+            showToast('📋 Plantilla copiada al portapapeles');
+        }
+    }
+
+    function installPWA() {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        deferredInstallPrompt.userChoice.finally(() => {
+            deferredInstallPrompt = null;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.style.display = 'none';
+        });
+    }
+
+    function initPWA() {
+        const isHttp = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!isHttp) return;
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btnInstallPwa');
+            if (btn) btn.style.display = 'inline-flex';
+        });
+    }
+
+    function bindEvents() {
+        const searchInp = document.getElementById('searchInput');
+        if (searchInp) searchInp.addEventListener('input', (e) => g.GuiaHydrate.handleSearch(e.target.value));
+
+        document.addEventListener('click', (e) => {
+            const t = e.target;
+            if (t.dataset && t.dataset.backdropClose) { g.GuiaModals.closeModal(t.dataset.backdropClose); return; }
+            const closeBtn = t.closest('[data-close-modal]');
+            if (closeBtn) { g.GuiaModals.closeModal(closeBtn.dataset.closeModal); return; }
+
+            const secTabBtn = t.closest('[data-sec-tab]');
+            if (secTabBtn) {
+                const tabs = secTabBtn.closest('.sec-tabs');
+                const key = secTabBtn.dataset.secTab;
+                if (tabs) {
+                    tabs.querySelectorAll('.sec-tab-btn').forEach(b => b.classList.toggle('active', b === secTabBtn));
+                    tabs.querySelectorAll('.sec-tab-panel').forEach(p => p.classList.toggle('active', p.dataset.secPanel === key));
+                }
+                return;
+            }
+
+            const ganttViewBtn = t.closest('[data-gantt-view]');
+            if (ganttViewBtn) { g.GuiaGantt.setGanttViewMode(ganttViewBtn.dataset.ganttView); return; }
+
+            const faseHdr = t.closest('.fase-header');
+            if (faseHdr && faseHdr.parentElement) {
+                faseHdr.parentElement.classList.toggle('open');
+                faseHdr.setAttribute('aria-expanded', faseHdr.parentElement.classList.contains('open') ? 'true' : 'false');
+                return;
+            }
+
+            const wizStepPill = t.closest('[data-wiz-step]');
+            if (wizStepPill) {
+                g.GuiaWizard.saveDraftFromCurrentStep();
+                g.GuiaWizard.setStep(Number(wizStepPill.dataset.wizStep));
+                g.GuiaWizard.renderWizardStep();
+                return;
+            }
+
+            const wizLin = t.closest('[data-wiz-linea]');
+            if (wizLin) {
+                const lid = Number(wizLin.dataset.wizLinea);
+                const info = g.GuiaData.LINEAS_INFO[lid - 1];
+                const draft = g.GuiaWizard.getDraft();
+                draft.linea = lid; draft.escenario = info.esc; draft.entidad = info.lugar;
+                g.GuiaWizard.renderWizardStep();
+                return;
+            }
+
+            const wizEsc = t.closest('[data-wiz-esc]');
+            if (wizEsc) {
+                g.GuiaWizard.saveDraftFromCurrentStep();
+                const draft = g.GuiaWizard.getDraft();
+                const prevDef = g.GuiaData.getDefaultEntityForScenario(draft.linea, draft.escenario);
+                draft.escenario = wizEsc.dataset.wizEsc;
+                if (!draft.entidad || draft.entidad === prevDef || g.GuiaData.LINEAS_INFO.some(x => x.lugar === draft.entidad || x.lugarInst === draft.entidad || x.lugarCom === draft.entidad)) {
+                    draft.entidad = g.GuiaData.getDefaultEntityForScenario(draft.linea, draft.escenario);
+                }
+                g.GuiaWizard.renderWizardStep();
+                return;
+            }
+
+            const wizRm = t.closest('[data-wiz-rm-stud]');
+            if (wizRm) {
+                g.GuiaModals.removeStudent(g.GuiaWizard.getDraft().linea, wizRm.dataset.wizRmStud);
+                g.GuiaWizard.renderWizardStep();
+                return;
+            }
+
+            const jumpBtn = t.closest('[data-jump-linea]');
+            if (jumpBtn) { jumpToFase(Number(jumpBtn.dataset.jumpLinea), Number(jumpBtn.dataset.jumpFase)); return; }
+
+            const actBtn = t.closest('[data-action]');
+            if (actBtn) {
+                const act = actBtn.dataset.action;
+                if (act === 'open-wizard') g.GuiaWizard.openWizard(1);
+                else if (act === 'skip-wizard') g.GuiaWizard.skipWizard();
+                else if (act === 'wiz-prev') {
+                    g.GuiaWizard.saveDraftFromCurrentStep();
+                    if (g.GuiaWizard.getStep() > 1) { g.GuiaWizard.setStep(g.GuiaWizard.getStep() - 1); g.GuiaWizard.renderWizardStep(); }
+                } else if (act === 'wiz-next') {
+                    if (g.GuiaWizard.getStep() < 5) { g.GuiaWizard.saveDraftFromCurrentStep(); g.GuiaWizard.setStep(g.GuiaWizard.getStep() + 1); g.GuiaWizard.renderWizardStep(); }
+                    else g.GuiaWizard.finishWizard();
+                } else if (act === 'wiz-add-student') {
+                    const n = document.getElementById('wizStudNombre').value.trim();
+                    const a = document.getElementById('wizStudApellido').value.trim();
+                    const c = document.getElementById('wizStudCedula').value.trim();
+                    if (g.GuiaModals.registerStudentRecord(g.GuiaWizard.getDraft().linea, n, a, c)) g.GuiaWizard.renderWizardStep();
+                } else if (act === 'clear-search') g.GuiaHydrate.clearSearch();
+                else if (act === 'toggle-marco') document.getElementById('marcoComun')?.classList.toggle('open');
+                else if (act === 'toggle-todas') toggleTodas();
+                else if (act === 'open-students') g.GuiaModals.openStudentModal();
+                else if (act === 'open-gantt') g.GuiaModals.openGanttModal();
+                else if (act === 'open-report') g.GuiaModals.openReportModal();
+                else if (act === 'open-backup') g.GuiaModals.openBackupModal();
+                else if (act === 'export-backup') g.GuiaModals.exportBackupJSON();
+                else if (act === 'install-pwa') installPWA();
+                else if (act === 'print-line') window.print();
+                else if (act === 'export-pdf') g.GuiaModals.exportReportPDF();
+                else if (act === 'print-report') g.GuiaModals.printAdvanceReport();
+                else if (act === 'scroll-top') window.scrollTo({ top: 0, behavior: 'smooth' });
+                else if (act === 'add-student') g.GuiaModals.addStudent();
+                else if (act === 'reset-gantt') g.GuiaGantt.resetGantt();
+                return;
+            }
+
+            const studBtn = t.closest('[data-stud-act]');
+            if (studBtn) {
+                if (studBtn.dataset.studAct === 'activate') g.GuiaModals.setActiveStudent(studBtn.dataset.ln, studBtn.dataset.sid);
+                else if (studBtn.dataset.studAct === 'remove') g.GuiaModals.removeStudent(studBtn.dataset.ln, studBtn.dataset.sid);
+                return;
+            }
+
+            const guideBtn = t.closest('.guide-toggle');
+            if (guideBtn) { guideBtn.closest('.guide-drawer')?.classList.toggle('open'); return; }
+            const copyBtn = t.closest('.btn-copy');
+            if (copyBtn) { copyTemplate(copyBtn); return; }
+            const ejBtn = t.closest('.btn-ejemplo');
+            if (ejBtn) { toggleEjemplo(ejBtn); return; }
+            const mcHdr = t.closest('.mc-header, .trace-header');
+            if (mcHdr && mcHdr.parentElement) mcHdr.parentElement.classList.toggle('open');
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('fase-header')) {
+                e.preventDefault();
+                e.target.click();
+            }
+        });
+
+        document.addEventListener('change', (e) => {
+            const t = e.target;
+            if (t.id === 'importJsonFile') {
+                if (t.files && t.files[0]) g.GuiaModals.importBackupJSON(t.files[0]);
+                t.value = '';
+                return;
+            }
+            if (t.matches('input[type="checkbox"][data-line][data-fase]')) {
+                onCheckChange(Number(t.dataset.line), Number(t.dataset.fase));
+                return;
+            }
+            if (t.dataset && t.dataset.ganttField) {
+                g.GuiaGantt.setGantt(t.dataset.ganttLn, Number(t.dataset.ganttF), t.dataset.ganttField, t.value);
+            }
+        });
+
+        window.addEventListener('scroll', () => {
+            const st = window.scrollY;
+            const dh = document.documentElement.scrollHeight - window.innerHeight;
+            const pb = document.getElementById('progressBar');
+            if (pb) pb.style.width = (dh > 0 ? (st / dh) * 100 : 0) + '%';
+            const btn = document.getElementById('scrollTopBtn');
+            if (btn) btn.style.display = st > 300 ? 'block' : 'none';
+        });
+    }
+
+    function initApp() {
+        g.GuiaStore.migrateState();
+        bindEvents();
+        initPWA();
+        const hashMatch = window.location.hash.match(/^#L([1-8])$/);
+        const onbd = g.GuiaStore.getState(g.GuiaStore.K_ONBOARD, null);
+        const startLine = hashMatch ? Number(hashMatch[1]) : ((onbd && onbd.completado && onbd.linea) ? Number(onbd.linea) : 1);
+        selectLinea(startLine, true, () => {
+            if (!onbd || !onbd.completado) g.GuiaWizard.openWizard(1);
+        });
+    }
+
+    g.GuiaApp = {
+        getActiveLinea: () => activeLinea,
+        getActiveScenario: (ln) => g.GuiaStore.getActiveScenario(ln),
+        selectLinea, jumpToFase, applyChecksForActive, updateProgressUI, showToast
+    };
+
+    initApp();
+})(window);

@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#004b8d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Guía IAP v3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Guía Telemática Adaptada v3 — Modelo de Proyectos IAP por Línea de Investigación</title>
+<link rel="stylesheet" href="vendor/frappe-gantt/frappe-gantt.min.css">
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="progress-bar" id="progressBar"></div>
+
+<header class="hero">
+    <h1>Guía Telemática Adaptada v3 — Modelo de Proyectos IAP</h1>
+    <p class="subtitle">Modelo integral paso a paso para formular, diseñar, ejecutar y evaluar proyectos de Investigación Acción Participativa en las 8 líneas del PNFI en Telemática (escenarios adaptados, Maracay, estado Aragua).</p>
+    <p class="credits"><strong>Autor:</strong> Licdo. Carlos Noguera &mdash; E.T.C. "Pedro Curiel Ramírez" &nbsp;|&nbsp; Estructura de 7 fases: <strong>Dra. Yaritza Munello</strong></p>
+</header>
+
+<div class="topbar">
+    <div class="topbar-inner">
+        <div class="search-wrap">
+            <input type="search" id="searchInput" placeholder="Buscar en la línea activa (ej. VLAN, SCRUM, SLA, Ley)...">
+            <button type="button" class="search-clear" id="searchClear" data-action="clear-search">✕</button>
+        </div>
+        <div class="topbar-actions">
+            <button type="button" class="btn-ui accent" data-action="open-wizard">🧙 Asistente</button>
+            <button type="button" class="btn-ui" data-action="toggle-marco">🧭 Marco Común IAP</button>
+            <button type="button" class="btn-ui" id="btnExpandir" data-action="toggle-todas">📖 Expandir todas las fases</button>
+            <button type="button" class="btn-ui ghost" data-action="open-students">👥 Estudiantes</button>
+            <button type="button" class="btn-ui accent" data-action="open-gantt">📊 Gantt</button>
+            <button type="button" class="btn-ui ghost" data-action="open-report">📋 Reporte de avance</button>
+            <button type="button" class="btn-ui ghost" data-action="open-backup">💾 Respaldo</button>
+            <button type="button" class="btn-ui accent" id="btnInstallPwa" data-action="install-pwa" style="display:none;">📲 Instalar App</button>
+            <button type="button" class="btn-ui primary" data-action="print-line">🖨️ Imprimir línea actual</button>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="project-banner" id="projectBanner">
+        <div class="pb-main">
+            <div class="pb-badge" id="pbLineaBadge">Línea 1</div>
+            <div>
+                <div class="pb-title" id="pbTitle">Diseño e Implementación de Software</div>
+                <div class="pb-meta" id="pbMeta"></div>
+            </div>
+        </div>
+        <div class="pb-actions">
+            <span class="pb-pill" id="pbProg">0/7 fases</span>
+            <span class="pb-pill student" id="pbStudent">👤 Sin estudiantes</span>
+            <button type="button" class="btn-ui" data-action="open-wizard">🔄 Cambiar línea / Configurar</button>
+        </div>
+    </div>
+
+    <section class="marco-comun" id="marcoComun">
+    <div class="mc-header" role="button" tabindex="0">
+        <div>
+            <h3>🧭 Tronco Común IAP: Contexto Empírico y Dos Escenarios de Aplicación (Venezuela)</h3>
+            <p>Fundamentos compartidos por las 8 líneas de Telemática: qué es el contexto empírico y cómo cambia la IAP entre comunidad e institución.</p>
+        </div>
+        <span class="mc-btn">Mostrar / Ocultar ▾</span>
+    </div>
+    <div class="mc-body">
+        <div class="card-grid">
+            <div class="card">
+                <h4>¿Qué es el Contexto Empírico?</h4>
+                <p>Es el entorno físico, social, cultural, económico, tecnológico y organizativo donde ocurre el problema. En Venezuela incorpora la dinámica real del poder popular (consejos comunales, UBCh, CLAP) o de las instituciones públicas (escuelas técnicas, CDI, alcaldías).</p>
+            </div>
+            <div class="card">
+                <h4>¿Por qué es clave en Telemática?</h4>
+                <p>Evita proponer sistemas, redes o planes genéricos desconectados de la realidad local (hardware disponible, cortes eléctricos, ancho de banda limitado, nivel de alfabetización digital).</p>
+            </div>
+            <div class="card">
+                <h4>Principio de la IAP</h4>
+                <p>La investigación no se hace <em>sobre</em> las personas sino <em>con</em> ellas: voceros, docentes, estudiantes y técnicos co-construyen el diagnóstico, el diseño y la evaluación.</p>
+            </div>
+        </div>
+        <div class="card-grid" style="margin-top:14px;">
+            <div class="card" style="border-top:4px solid #0a8754;">
+                <h4><span class="tag-comunidad">🏘️ Escenario Comunitario (Líneas 1, 5, 7 y 8)</span></h4>
+                <p><strong>Modelo en esta guía:</strong> Consejo Comunal "Los Samanes" y Unidad de Producción Comunal "Los Samanes" (Maracay, estado Aragua).</p>
+                <p><strong>Puerta de entrada:</strong> Vocería y aprobación en Asamblea de Ciudadanos (Ley de Consejos Comunales, Art. 22).</p>
+            </div>
+            <div class="card" style="border-top:4px solid #004b8d;">
+                <h4><span class="tag-institucion">🏫 Escenario Institucional (Líneas 2, 3, 4 y 6)</span></h4>
+                <p><strong>Modelo en esta guía:</strong> Escuela Técnica Comercial "Pedro Curiel Ramírez" (parroquia Los Samanes, Maracay, estado Aragua).</p>
+                <p><strong>Puerta de entrada:</strong> Oficio avalado por la universidad ante Dirección, visto bueno de Zona Educativa y acta del Consejo Educativo (LOE, Art. 17).</p>
+            </div>
+        </div>
+        <div style="margin-top:12px;overflow-x:auto;">
+            <table class="mini-table" style="min-width:600px;">
+                <tr>
+                    <th>Aspecto</th>
+                    <th>🏘️ Comunidad organizada</th>
+                    <th>🏫 Institución venezolana</th>
+                </tr>
+                <tr>
+                    <td><strong>Máxima decisión</strong></td>
+                    <td>Asamblea de ciudadanos ordinaria/extraordinaria (quórum y acta).</td>
+                    <td>Consejo directivo, claustro docente y consejo educativo (LOE, Art. 17).</td>
+                </tr>
+                <tr>
+                    <td><strong>Jerarquización</strong></td>
+                    <td>Tarjetones, mapas parlantes o votación participativa en asamblea.</td>
+                    <td>Matrices de impacto/factibilidad en sesión formal y análisis de bitácoras.</td>
+                </tr>
+                <tr>
+                    <td><strong>Temporización</strong></td>
+                    <td>Agenda comunitaria, asambleas de fin de semana y jornadas voluntarias.</td>
+                    <td>Calendario escolar (lapsos), horarios de taller/laboratorio y POA.</td>
+                </tr>
+                <tr>
+                    <td><strong>Sostenibilidad</strong></td>
+                    <td>Comités de trabajo, multiplicadores locales y contraloría social.</td>
+                    <td>Brigadas tecnológicas estudiantiles, manuales internos y actas de entrega.</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</section>
+
+    <div class="search-status" id="searchStatus"></div>
+    <main id="linesContainer" aria-live="polite"></main>
+</div>
+
+<button type="button" class="scroll-top" id="scrollTopBtn" data-action="scroll-top" title="Volver arriba">↑</button>
+<div class="toast" id="toast">Plantilla copiada al portapapeles</div>
+
+<footer>
+    <p><strong>Guía Interactiva IAP — PNFI en Telemática (v3 Modular + PWA)</strong></p>
+    <p>© 2026 Licdo. Carlos Noguera — E.T.C. "Pedro Curiel Ramírez". Licencia <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.es" target="_blank" style="color:#004b8d;">Creative Commons BY-NC 4.0</a>.</p>
+</footer>
+
+<!-- === Wizard Inicial de Proyecto IAP === -->
+<div class="wizard-overlay" id="wizardOverlay" role="dialog" aria-modal="true" aria-labelledby="wizardTitle">
+    <div class="wizard-container">
+        <div class="wizard-header">
+            <div>
+                <h2 id="wizardTitle">🎓 Asistente de Inicio — Proyecto IAP</h2>
+                <p>Configura tu línea, escenario, equipo y datos base en 5 pasos rápidos.</p>
+            </div>
+            <button type="button" class="wizard-skip" data-action="skip-wizard">Omitir por ahora ✕</button>
+        </div>
+        <div class="wizard-steps" id="wizardStepsBar">
+            <div class="wizard-step active" data-wiz-step="1">1. Línea</div>
+            <div class="wizard-step" data-wiz-step="2">2. Escenario</div>
+            <div class="wizard-step" data-wiz-step="3">3. Equipo</div>
+            <div class="wizard-step" data-wiz-step="4">4. Proyecto</div>
+            <div class="wizard-step" data-wiz-step="5">5. Confirmar</div>
+        </div>
+        <div class="wizard-content" id="wizardContent"></div>
+        <div class="wizard-nav">
+            <button type="button" class="wiz-btn-prev" id="wizBtnPrev" data-action="wiz-prev">← Anterior</button>
+            <div style="font-size:0.8rem;color:#64748b;font-weight:600;" id="wizStepCounter">Paso 1 de 5</div>
+            <button type="button" class="wiz-btn-next" id="wizBtnNext" data-action="wiz-next">Siguiente →</button>
+        </div>
+    </div>
+</div>
+
+<!-- === Modales: Estudiantes / Gantt (Frappe Gantt) / Reporte (Chart.js) / Respaldo === -->
+<div class="modal-overlay" id="studentModal" data-backdrop-close="studentModal">
+    <div class="modal-box">
+        <div class="modal-head"><h3>👥 Estudiantes de la línea <span id="studentModalLinea"></span> (máximo 5)</h3><button type="button" class="modal-close" data-close-modal="studentModal">✕</button></div>
+        <div class="modal-body">
+            <div class="field-row">
+                <input id="newNombre" placeholder="Nombre">
+                <input id="newApellido" placeholder="Apellido">
+                <input id="newCedula" placeholder="Cédula">
+                <button type="button" class="mini-btn ok" data-action="add-student">+ Agregar</button>
+            </div>
+            <table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="studentRows"></tbody></table>
+            <p class="modal-note">El estudiante activo es quien marca la lista de chequeo. Su avance se guarda automáticamente en localStorage.</p>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="ganttModal" data-backdrop-close="ganttModal">
+    <div class="modal-box">
+        <div class="modal-head"><h3>📊 Diagrama de Gantt interactivo — Línea <span id="ganttModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="ganttModal">✕</button></div>
+        <div class="modal-body">
+            <div class="gantt-toolbar">
+                <span class="modal-line-tag" id="ganttModalTag">Línea 1</span>
+                <div class="gantt-view-btns">
+                    <button type="button" class="gantt-view-btn active" data-gantt-view="Week">Semanas</button>
+                    <button type="button" class="gantt-view-btn" data-gantt-view="Month">Meses</button>
+                    <button type="button" class="mini-btn" data-action="reset-gantt">Restablecer</button>
+                </div>
+            </div>
+            <div class="gantt-svg-wrap"><svg id="frappeGanttSvg"></svg></div>
+            <table class="gantt-table"><thead><tr><th>Fase</th><th>Inicio (sem)</th><th>Semanas</th><th>Fechas estimadas</th><th>Avance grupo</th></tr></thead><tbody id="ganttRows"></tbody></table>
+            <p class="modal-note">Arrastra o redimensiona las barras en el gráfico superior, o ajusta las semanas en la tabla. Todo se guarda en localStorage.</p>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="reportModal" data-backdrop-close="reportModal">
+    <div class="modal-box">
+        <div class="modal-head"><h3>📋 Reporte de avance — Línea <span id="reportModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="reportModal">✕</button></div>
+        <div class="modal-body">
+            <div class="field-row"><span class="modal-line-tag" id="reportModalTag">Línea 1</span><button type="button" class="mini-btn ok no-print" data-action="export-pdf">📄 Descargar PDF</button><button type="button" class="mini-btn no-print" data-action="print-report">🖨️ Imprimir</button></div>
+            <div class="report-chart-card no-print">
+                <h4>📊 Progreso comparativo por fase (Chart.js)</h4>
+                <div class="report-chart-box"><canvas id="reportChartCanvas"></canvas></div>
+            </div>
+            <div id="reportContent"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="backupModal" data-backdrop-close="backupModal">
+    <div class="modal-box" style="max-width:620px;">
+        <div class="modal-head"><h3>💾 Respaldo Portátil (.json) y Modo Offline (PWA)</h3><button type="button" class="modal-close" data-close-modal="backupModal">✕</button></div>
+        <div class="modal-body">
+            <p class="p-06" style="font-size:0.88rem;color:#334155;">Guarda o restaura en un archivo <strong>.json</strong> la configuración de tu proyecto, integrantes, cronograma Gantt y listas de verificación para llevarlos a otro equipo.</p>
+            <div class="field-row" style="margin:12px 0;">
+                <button type="button" class="mini-btn ok" data-action="export-backup">⬇️ Exportar respaldo (.json)</button>
+                <label class="mini-btn" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                    ⬆️ Importar respaldo (.json)
+                    <input type="file" id="importJsonFile" accept=".json,application/json" style="display:none;">
+                </label>
+            </div>
+            <div id="pwaStatusBox" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:0.84rem;color:#334155;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="report-print" id="printReport"></div>
+
+<script src="vendor/frappe-gantt/frappe-gantt.min.js"></script>
+<script src="vendor/chartjs/chart.umd.min.js"></script>
+<script src="vendor/jspdf/jspdf.umd.min.js"></script>
+<script src="data/lineas-info.js"></script>
+<script src="data/sections-meta.js"></script>
+<script src="data/checklists.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/scenario-adapter.js"></script>
+<script src="js/hydrate.js"></script>
+<script src="js/wizard.js"></script>
+<script src="js/gantt.js"></script>
+<script src="js/modals.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

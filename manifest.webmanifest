@@ -1,0 +1,32 @@
+{
+  "name": "Guía Telemática Adaptada v3 — Proyectos IAP",
+  "short_name": "Guía IAP v3",
+  "description": "Guía interactiva PNFI en Telemática para formular, diseñar, ejecutar y evaluar proyectos IAP en las 8 líneas de investigación.",
+  "start_url": "./index.html?utm_source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f294a",
+  "theme_color": "#004b8d",
+  "lang": "es",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
