@@ -7,6 +7,9 @@
     const K_GANTT = 'guiaTelematicaV3_gantt';
     const K_ONBOARD = 'guiaTelematicaV3_onboarding';
     const K_LEADER = 'guiaTelematicaV3_leader';
+    const K_CHECKS_META = 'guiaTelematicaV3_checksMeta';
+    const K_AUDIT = 'guiaTelematicaV3_audit';
+    const K_RUBRIC = 'guiaTelematicaV3_rubric';
 
     function getState(k, fallback) {
         try {
@@ -169,14 +172,21 @@
                 entregable: `Evidencias y lista de verificación Fase ${f}`
             };
         });
-        return { activities };
+        return { activities, phasePlans: {} };
     }
 
     function ensureGanttData(ln) {
         const key = String(ln);
         const all = getState(K_GANTT, {});
         const cur = all[key];
-        if (cur && Array.isArray(cur.activities)) return cur;
+        if (cur && Array.isArray(cur.activities)) {
+            if (!cur.phasePlans || typeof cur.phasePlans !== 'object') {
+                cur.phasePlans = {};
+                all[key] = cur;
+                setState(K_GANTT, all);
+            }
+            return cur;
+        }
 
         const baseISO = getBaseStartISO(ln);
         const { FASES } = g.GuiaData;
@@ -205,10 +215,11 @@
                     avance: gs.pct || 0,
                     prioridad: 'media',
                     dependsOn: i > 0 ? `act_L${ln}_F${i}_${i}` : '',
-                    entregable: `Lista de verificación Fase ${f}`
+                    entregable: `Lista de verificación Fase ${f}`,
+                    updatedAt: new Date().toISOString()
                 };
             });
-            nextData = { activities };
+            nextData = { activities, phasePlans: {} };
         } else {
             nextData = ganttDefault(ln);
         }
@@ -221,6 +232,364 @@
         const all = getState(K_GANTT, {});
         all[String(ln)] = data;
         setState(K_GANTT, all);
+    }
+
+    function isPhasePlanned(ln, fnum) {
+        const gd = ensureGanttData(ln);
+        const p = gd.phasePlans && gd.phasePlans[String(fnum)];
+        return !!(p && p.approved);
+    }
+
+    function canApprovePhase(ln, fnum) {
+        const gd = ensureGanttData(ln);
+        const acts = (gd.activities || []).filter(a => Number(a.fase) === Number(fnum));
+        if (!acts.length) return { ok: false, reason: `Agrega al menos 1 actividad para la Fase ${fnum} en el Gantt.` };
+        const students = studentsOf(ln);
+        for (const a of acts) {
+            if (!a.inicio || !a.fin || a.fin < a.inicio) {
+                return { ok: false, reason: `Revisa las fechas de "${a.nombre}".` };
+            }
+            const hasResp = a.participacion === 'conjunta'
+                ? students.length > 0
+                : (Array.isArray(a.responsables) && a.responsables.length > 0);
+            if (!hasResp) {
+                return { ok: false, reason: `Asigna al menos 1 responsable en "${a.nombre}".` };
+            }
+        }
+        return { ok: true, reason: '' };
+    }
+
+    function setPhasePlanApproved(ln, fnum, approved) {
+        const gd = ensureGanttData(ln);
+        if (!gd.phasePlans) gd.phasePlans = {};
+        gd.phasePlans[String(fnum)] = {
+            approved: !!approved,
+            approvedBy: leaderOf(ln),
+            approvedAt: new Date().toISOString()
+        };
+        saveGanttData(ln, gd);
+        return gd;
+    }
+
+    function ensureTeamProjectId() {
+        const onbd = getState(K_ONBOARD, {});
+        if (onbd && onbd.teamProjectId) return onbd.teamProjectId;
+        const nextId = 'prj_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        if (onbd && typeof onbd === 'object') {
+            onbd.teamProjectId = nextId;
+            setState(K_ONBOARD, onbd);
+        }
+        return nextId;
+    }
+
+    function checksMetaOf(ln) {
+        return getState(K_CHECKS_META, {})[String(ln)] || {};
+    }
+
+    function saveChecksMeta(ln, obj) {
+        const all = getState(K_CHECKS_META, {});
+        all[String(ln)] = obj;
+        setState(K_CHECKS_META, all);
+    }
+
+    function getPhaseActivities(ln, fnum) {
+        return (ensureGanttData(ln).activities || []).filter(a => Number(a.fase) === Number(fnum));
+    }
+
+    function getAllowedContributorsForActivity(ln, act) {
+        const students = studentsOf(ln);
+        if (!act) return students;
+        if (act.participacion === 'conjunta') return students;
+        const ids = Array.isArray(act.responsables) ? act.responsables : [];
+        return students.filter(s => ids.includes(s.id));
+    }
+
+    function getCheckMeta(ln, chkId, fnum) {
+        const allMeta = checksMetaOf(ln);
+        const phaseActs = getPhaseActivities(ln, fnum);
+        const cur = allMeta[chkId] || {};
+        const validAct = phaseActs.find(a => a.id === cur.activityId) || phaseActs[0] || null;
+        const contributors = Object.assign({}, cur.contributors || {});
+        // Sync legacy boolean checks if contributor not yet recorded
+        const students = studentsOf(ln);
+        students.forEach(s => {
+            if (!contributors[s.id]) {
+                const legacyVal = !!checksOf(ln, s.id)[chkId];
+                if (legacyVal) contributors[s.id] = { done: true, updatedAt: '' };
+            }
+        });
+        return {
+            activityId: validAct ? validAct.id : '',
+            activity: validAct,
+            contributors,
+            evidence: cur.evidence || ''
+        };
+    }
+
+    function setCheckEvidence(ln, chkId, fnum, evidence) {
+        const allMeta = checksMetaOf(ln);
+        const prev = getCheckMeta(ln, chkId, fnum);
+        const now = new Date().toISOString();
+        allMeta[chkId] = {
+            activityId: prev.activityId,
+            contributors: prev.contributors,
+            evidence: String(evidence || '').trim(),
+            updatedAt: now
+        };
+        saveChecksMeta(ln, allMeta);
+    }
+
+    function setCheckActivity(ln, chkId, fnum, activityId) {
+        const allMeta = checksMetaOf(ln);
+        const prev = getCheckMeta(ln, chkId, fnum);
+        allMeta[chkId] = {
+            activityId,
+            contributors: prev.contributors,
+            evidence: prev.evidence,
+            updatedAt: new Date().toISOString()
+        };
+        saveChecksMeta(ln, allMeta);
+    }
+
+    function toggleCheckContributor(ln, chkId, fnum, sid, done) {
+        const allMeta = checksMetaOf(ln);
+        const prev = getCheckMeta(ln, chkId, fnum);
+        const now = new Date().toISOString();
+        prev.contributors[sid] = { done: !!done, updatedAt: now };
+        allMeta[chkId] = {
+            activityId: prev.activityId,
+            contributors: prev.contributors,
+            evidence: prev.evidence,
+            updatedAt: now
+        };
+        saveChecksMeta(ln, allMeta);
+
+        const saved = checksOf(ln, sid);
+        saved[chkId] = !!done;
+        saveChecks(ln, sid, saved);
+
+        if (prev.activityId) syncActivityProgressFromChecks(ln, prev.activityId);
+    }
+
+    function syncActivityProgressFromChecks(ln, activityId) {
+        const gd = ensureGanttData(ln);
+        const act = (gd.activities || []).find(a => a.id === activityId);
+        if (!act) return;
+        const fnum = Number(act.fase);
+        const items = g.GuiaData.getChecklistItems(ln, fnum);
+        if (!items.length) return;
+        const allowed = getAllowedContributorsForActivity(ln, act);
+        let linkedTotal = 0, linkedDone = 0;
+        items.forEach((_, idx) => {
+            const chkId = `chk_L${ln}_F${fnum}_${idx + 1}`;
+            const meta = getCheckMeta(ln, chkId, fnum);
+            if (meta.activityId !== activityId) return;
+            linkedTotal++;
+            const anyDone = allowed.some(s => meta.contributors[s.id] && meta.contributors[s.id].done);
+            if (anyDone) linkedDone++;
+        });
+        if (linkedTotal > 0) {
+            act.avance = Math.round((linkedDone / linkedTotal) * 100);
+            act.updatedAt = new Date().toISOString();
+            saveGanttData(ln, gd);
+        }
+    }
+
+    function previewMergePackage(incoming) {
+        if (!incoming || incoming.app !== 'GuiaTelematicaAdaptadaV3' || typeof incoming.data !== 'object') {
+            return { valid: false, error: 'El archivo no corresponde a un paquete válido de la Guía Telemática v3.' };
+        }
+        const d = incoming.data;
+        const ln = String((d.onboarding && d.onboarding.linea) || incoming.activeLinea || 1);
+        const localOnbd = getState(K_ONBOARD, null);
+        const localProjId = localOnbd && localOnbd.teamProjectId;
+        const incProjId = d.onboarding && d.onboarding.teamProjectId;
+        const sameProject = !localProjId || !incProjId || localProjId === incProjId;
+
+        const localStudents = studentsOf(ln);
+        const incStudents = (d.students && d.students[ln]) || [];
+        const newStudents = incStudents.filter(is => !localStudents.some(ls => ls.id === is.id || (is.cedula && ls.cedula === is.cedula)));
+
+        const incMeta = (d.checksMeta && d.checksMeta[ln]) || {};
+        const localMeta = checksMetaOf(ln);
+        let newContribs = 0;
+        Object.keys(incMeta).forEach(chkId => {
+            const incC = (incMeta[chkId] && incMeta[chkId].contributors) || {};
+            const locC = (localMeta[chkId] && localMeta[chkId].contributors) || {};
+            Object.keys(incC).forEach(sid => {
+                if (!locC[sid] || (incC[sid].updatedAt && (!locC[sid].updatedAt || incC[sid].updatedAt > locC[sid].updatedAt) && incC[sid].done !== locC[sid].done)) {
+                    newContribs++;
+                }
+            });
+        });
+
+        // Also count legacy checks from incoming students
+        const incChecks = (d.checks && d.checks[ln]) || {};
+        Object.keys(incChecks).forEach(sid => {
+            const locSaved = checksOf(ln, sid);
+            Object.keys(incChecks[sid] || {}).forEach(chkId => {
+                if (!incMeta[chkId] && incChecks[sid][chkId] && !locSaved[chkId]) newContribs++;
+            });
+        });
+
+        const incGantt = (d.gantt && d.gantt[ln]) || {};
+        const locGantt = ensureGanttData(ln);
+        const fromLeader = !!(incoming.exportedBy && incoming.exportedBy.isLeader);
+        const incActs = Array.isArray(incGantt.activities) ? incGantt.activities : [];
+        let updatedActs = 0;
+        incActs.forEach(ia => {
+            const la = (locGantt.activities || []).find(x => x.id === ia.id);
+            if (!la) { if (fromLeader) updatedActs++; }
+            else if (ia.updatedAt && (!la.updatedAt || ia.updatedAt > la.updatedAt)) updatedActs++;
+        });
+
+        return {
+            valid: true,
+            ln,
+            sameProject,
+            exportedBy: incoming.exportedBy || null,
+            exportedAt: incoming.exportedAt || '',
+            newStudentsCount: newStudents.length,
+            newContribsCount: newContribs,
+            updatedActsCount: updatedActs,
+            fromLeader
+        };
+    }
+
+    function applyMergePackage(incoming) {
+        const preview = previewMergePackage(incoming);
+        if (!preview.valid) return preview;
+        const d = incoming.data;
+        const ln = preview.ln;
+
+        // 1. Merge students (add missing up to 5)
+        const allStud = getState(K_STUD, {});
+        const locList = (allStud[ln] || []).slice();
+        const incList = (d.students && d.students[ln]) || [];
+        incList.forEach(is => {
+            if (locList.length >= 5) return;
+            if (!locList.some(ls => ls.id === is.id || (is.cedula && ls.cedula === is.cedula))) {
+                locList.push(is);
+            }
+        });
+        allStud[ln] = locList;
+        setState(K_STUD, allStud);
+
+        // 2. Leader authority
+        if (preview.fromLeader && d.leader && d.leader[ln]) {
+            setLeader(ln, d.leader[ln]);
+        }
+
+        // 3. Merge Gantt (Leader owns structure/plans; members update progress of their activities)
+        const locGantt = ensureGanttData(ln);
+        const incGantt = (d.gantt && d.gantt[ln]) || {};
+        const incActs = Array.isArray(incGantt.activities) ? incGantt.activities : [];
+        if (preview.fromLeader) {
+            if (incGantt.phasePlans) {
+                locGantt.phasePlans = Object.assign({}, locGantt.phasePlans || {}, incGantt.phasePlans);
+            }
+            incActs.forEach(ia => {
+                const idx = locGantt.activities.findIndex(x => x.id === ia.id);
+                if (idx === -1) locGantt.activities.push(ia);
+                else if (!locGantt.activities[idx].updatedAt || (ia.updatedAt && ia.updatedAt >= locGantt.activities[idx].updatedAt)) {
+                    locGantt.activities[idx] = ia;
+                }
+            });
+        } else {
+            const senderId = incoming.exportedBy && incoming.exportedBy.studentId;
+            incActs.forEach(ia => {
+                const la = locGantt.activities.find(x => x.id === ia.id);
+                if (!la) return;
+                const isResp = la.participacion === 'conjunta' || (senderId && (la.responsables || []).includes(senderId));
+                if (isResp && ia.updatedAt && (!la.updatedAt || ia.updatedAt > la.updatedAt)) {
+                    la.avance = ia.avance;
+                    la.updatedAt = ia.updatedAt;
+                }
+            });
+        }
+        saveGanttData(ln, locGantt);
+
+        // 4. Merge checklist contributors per (chkId, studentId) without overwriting others
+        const locMeta = checksMetaOf(ln);
+        const incMeta = (d.checksMeta && d.checksMeta[ln]) || {};
+        Object.keys(incMeta).forEach(chkId => {
+            const im = incMeta[chkId] || {};
+            const lm = locMeta[chkId] || { activityId: im.activityId || '', contributors: {}, evidence: '' };
+            if (preview.fromLeader && im.activityId) lm.activityId = im.activityId;
+            if (im.evidence && (!lm.evidence || (im.updatedAt && (!lm.updatedAt || im.updatedAt > lm.updatedAt)))) {
+                lm.evidence = im.evidence;
+                lm.updatedAt = im.updatedAt;
+            }
+            const incC = im.contributors || {};
+            Object.keys(incC).forEach(sid => {
+                const lc = lm.contributors[sid];
+                const ic = incC[sid];
+                if (!lc || (ic.updatedAt && (!lc.updatedAt || ic.updatedAt > lc.updatedAt))) {
+                    lm.contributors[sid] = ic;
+                    const saved = checksOf(ln, sid);
+                    saved[chkId] = !!ic.done;
+                    saveChecks(ln, sid, saved);
+                }
+            });
+            locMeta[chkId] = lm;
+        });
+        saveChecksMeta(ln, locMeta);
+
+        // Merge any legacy checks for students not in checksMeta
+        const incChecks = (d.checks && d.checks[ln]) || {};
+        Object.keys(incChecks).forEach(sid => {
+            const locSaved = checksOf(ln, sid);
+            Object.keys(incChecks[sid] || {}).forEach(chkId => {
+                if (incChecks[sid][chkId] && !locSaved[chkId]) {
+                    locSaved[chkId] = true;
+                }
+            });
+            saveChecks(ln, sid, locSaved);
+        });
+
+        const who = preview.exportedBy ? preview.exportedBy.nombre : 'Compañero';
+        logAudit(ln, 'Acoplamiento', `Paquete de ${who}: +${preview.newContribsCount} aportes, +${preview.updatedActsCount} actividades.`);
+
+        return preview;
+    }
+
+    function auditOf(ln) {
+        return getState(K_AUDIT, {})[String(ln)] || [];
+    }
+
+    function logAudit(ln, action, detail, actor) {
+        const all = getState(K_AUDIT, {});
+        const key = String(ln);
+        const list = all[key] || [];
+        const sid = activeId(ln);
+        const stud = studentsOf(ln).find(s => s.id === sid);
+        list.unshift({
+            at: new Date().toISOString(),
+            action: String(action || ''),
+            detail: String(detail || ''),
+            actor: actor || (stud ? `${stud.nombre} ${stud.apellido}` : 'Equipo')
+        });
+        all[key] = list.slice(0, 60);
+        setState(K_AUDIT, all);
+    }
+
+    function rubricDefault() {
+        return {
+            scores: { pertinencia: 16, metodologia: 16, rigor: 16, sostenibilidad: 16, documentacion: 16 },
+            observations: '',
+            evaluator: '',
+            updatedAt: ''
+        };
+    }
+
+    function rubricOf(ln) {
+        return Object.assign(rubricDefault(), getState(K_RUBRIC, {})[String(ln)] || {});
+    }
+
+    function saveRubric(ln, data) {
+        const all = getState(K_RUBRIC, {});
+        all[String(ln)] = Object.assign({}, data, { updatedAt: new Date().toISOString() });
+        setState(K_RUBRIC, all);
     }
 
     function computeActivityStatus(act) {
@@ -245,12 +614,17 @@
     }
 
     g.GuiaStore = {
-        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER,
+        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC,
         getState, setState, uid, escapeHTML, migrateState,
         getActiveScenario, studentsOf, activeId, checksOf, saveChecks,
-        phaseStats, groupStats, leaderOf, setLeader,
+        phaseStats, groupStats, leaderOf, setLeader, ensureTeamProjectId,
         addDaysISO, diffDaysISO, endFromDaysISO,
         ganttOf, ganttDefault, ensureGanttData, saveGanttData,
+        isPhasePlanned, canApprovePhase, setPhasePlanApproved,
+        checksMetaOf, getPhaseActivities, getAllowedContributorsForActivity,
+        getCheckMeta, setCheckActivity, setCheckEvidence, toggleCheckContributor, syncActivityProgressFromChecks,
+        auditOf, logAudit, rubricDefault, rubricOf, saveRubric,
+        previewMergePackage, applyMergePackage,
         computeActivityStatus, weightedGanttProgress
     };
 })(window);

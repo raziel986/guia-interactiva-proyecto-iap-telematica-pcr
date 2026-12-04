@@ -3,6 +3,8 @@
 
     let reportChart = null;
     let reportTeamChart = null;
+    let pendingMergeData = null;
+    let defenseSlideIdx = 1;
 
     function openModal(id) {
         g.GuiaStore.migrateState();
@@ -45,9 +47,11 @@
     }
 
     function openStudentModal() { renderStudents(); openModal('studentModal'); }
-    function openGanttModal() { g.GuiaGantt.renderGantt(); openModal('ganttModal'); }
+    function openGanttModal(initialFase) { g.GuiaGantt.renderGantt(initialFase); openModal('ganttModal'); }
     function openReportModal() { renderReport(); openModal('reportModal'); }
-    function openBackupModal() { updatePwaStatusBadge(); openModal('backupModal'); }
+    function openBackupModal() { cancelMergePreview(); renderAuditLog(); updatePwaStatusBadge(); openModal('backupModal'); }
+    function openRubricModal() { renderRubric(); openModal('rubricModal'); }
+    function openDefenseModal() { defenseSlideIdx = 1; renderDefenseSlide(); openModal('defenseModal'); }
 
     function renderStudents() {
         const { studentsOf, activeId, leaderOf, escapeHTML } = g.GuiaStore;
@@ -222,14 +226,21 @@
         h += '</tbody></table></div>';
 
         h += '<h3>3. Detalle de Lista de Verificación por Fase</h3>';
+        const { getCheckMeta } = g.GuiaStore;
         FASES.forEach((f, i) => {
             const fn = i + 1, gs = groupStats(ln, fn);
             const items = getChecklistItems(ln, fn);
             h += `<p><strong>F${fn} — ${f}:</strong> ${gs.done}/${gs.total} (${gs.pct}%)</p><ul>`;
             items.forEach((it, idx) => {
                 const chkId = `chk_L${ln}_F${fn}_${idx + 1}`;
-                const marks = list.map(s => `${escapeHTML(s.apellido)}: ${checksOf(ln, s.id)[chkId] ? '✓' : '—'}`).join(' &nbsp;|&nbsp; ');
-                h += `<li>${escapeHTML(it)} <em>(${marks})</em></li>`;
+                const meta = getCheckMeta(ln, chkId, fn);
+                const actTxt = meta.activity ? ` <em>[Gantt: ${escapeHTML(meta.activity.nombre)}]</em>` : '';
+                const evTxt = meta.evidence ? ` · <strong>📎 Evidencia:</strong> ${escapeHTML(meta.evidence)}` : '';
+                const marks = list.map(s => {
+                    const ok = (meta.contributors[s.id] && meta.contributors[s.id].done) || checksOf(ln, s.id)[chkId];
+                    return `${escapeHTML(s.apellido)}: ${ok ? '✓' : '—'}`;
+                }).join(' &nbsp;|&nbsp; ');
+                h += `<li>${escapeHTML(it)}${actTxt}${evTxt} <em>(${marks})</em></li>`;
             });
             h += '</ul>';
         });
@@ -530,7 +541,10 @@
             doc.setFontSize(8.2);
             doc.setTextColor(51, 65, 85);
             items.forEach((it, idx) => {
-                const lineTxt = doc.splitTextToSize(`${idx + 1}. ${it}`, maxW - 3);
+                const chkId = `chk_L${ln}_F${fn}_${idx + 1}`;
+                const meta = g.GuiaStore.getCheckMeta(ln, chkId, fn);
+                const evStr = meta.evidence ? ` [Evidencia: ${meta.evidence}]` : '';
+                const lineTxt = doc.splitTextToSize(`${idx + 1}. ${it}${evStr}`, maxW - 3);
                 ensureSpace(lineTxt.length * 3.8 + 1.5);
                 doc.text(lineTxt, margin + 2, y);
                 y += lineTxt.length * 3.8 + 1.2;
@@ -554,35 +568,276 @@
         g.GuiaApp.showToast('📄 Reporte PDF descargado');
     }
 
-    function exportBackupJSON() {
-        const { getState, K_ONBOARD, K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_LEADER } = g.GuiaStore;
+    function buildSyncPayload() {
+        const {
+            getState, studentsOf, activeId, leaderOf, ensureTeamProjectId,
+            K_ONBOARD, K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC
+        } = g.GuiaStore;
         const activeLinea = g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1;
-        const payload = {
+        ensureTeamProjectId();
+        const sid = activeId(activeLinea);
+        const list = studentsOf(activeLinea);
+        const curStud = list.find(s => s.id === sid);
+        const lid = leaderOf(activeLinea);
+
+        return {
             app: 'GuiaTelematicaAdaptadaV3',
-            version: 3,
+            version: 4,
+            schemaVersion: 4,
             exportedAt: new Date().toISOString(),
             activeLinea,
+            exportedBy: {
+                studentId: sid,
+                nombre: curStud ? `${curStud.nombre} ${curStud.apellido}` : 'Equipo',
+                isLeader: !!(curStud && curStud.id === lid) || list.length <= 1
+            },
             data: {
                 onboarding: getState(K_ONBOARD, null),
                 students: getState(K_STUD, {}),
                 activeStudent: getState(K_ACTIVE, {}),
                 leader: getState(K_LEADER, {}),
                 checks: getState(K_CHECKS, {}),
-                gantt: getState(K_GANTT, {})
+                checksMeta: getState(K_CHECKS_META, {}),
+                gantt: getState(K_GANTT, {}),
+                audit: getState(K_AUDIT, {}),
+                rubric: getState(K_RUBRIC, {})
             }
         };
+    }
+
+    function exportBackupJSON() {
+        const payload = buildSyncPayload();
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `respaldo-telematica-L${activeLinea}-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `paquete-iap-L${payload.activeLinea}-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a);
         a.click();
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
-        g.GuiaApp.showToast('💾 Respaldo JSON descargado');
+        g.GuiaApp.showToast('📤 Paquete de equipo JSON descargado');
+    }
+
+    function shareSyncLink() {
+        const payload = buildSyncPayload();
+        const jsonStr = JSON.stringify(payload);
+        const b64 = btoa(unescape(encodeURIComponent(jsonStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        const baseUrl = location.href.split('#')[0];
+        const shareUrl = `${baseUrl}#sync=${b64}`;
+        if (navigator.share && shareUrl.length < 32000) {
+            navigator.share({
+                title: `Paquete IAP Línea ${payload.activeLinea}`,
+                text: `Avances de ${payload.exportedBy.nombre} para acoplar en la Guía IAP`,
+                url: shareUrl
+            }).catch(() => {});
+            return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(() => g.GuiaApp.showToast('🔗 Enlace de acoplamiento copiado'));
+        } else {
+            prompt('Copia este enlace de acoplamiento:', shareUrl);
+        }
+    }
+
+    function tryImportSyncFromHash() {
+        const m = window.location.hash.match(/^#sync=([A-Za-z0-9\-_]+)$/);
+        if (!m) return false;
+        try {
+            let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+            while (b64.length % 4) b64 += '=';
+            const jsonStr = decodeURIComponent(escape(atob(b64)));
+            const parsed = JSON.parse(jsonStr);
+            if (history.replaceState) history.replaceState(null, '', '#L' + (parsed.activeLinea || 1));
+            openBackupModal();
+            showMergePreview(parsed);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function showMergePreview(parsed) {
+        const { previewMergePackage, escapeHTML } = g.GuiaStore;
+        const res = previewMergePackage(parsed);
+        if (!res.valid) { alert(res.error); return; }
+        pendingMergeData = parsed;
+        const box = document.getElementById('mergePreviewBox');
+        if (!box) return;
+        const who = res.exportedBy ? `${escapeHTML(res.exportedBy.nombre)} (${res.fromLeader ? '👑 Líder' : 'Integrante'})` : 'Compañero';
+        box.style.display = 'block';
+        box.innerHTML =
+            `<div class="merge-head"><strong>🔄 Vista previa de acoplamiento — Línea ${res.ln}</strong></div>` +
+            `<p><strong>Enviado por:</strong> ${who}</p>` +
+            `${res.sameProject ? '' : '<p class="merge-warn">⚠️ Este paquete parece pertenecer a otro proyecto distinto. Verifica antes de acoplar.</p>'}` +
+            `<ul>` +
+            `<li>Integrantes nuevos a agregar: <strong>${res.newStudentsCount}</strong></li>` +
+            `<li>Aportes nuevos en lista de verificación: <strong>${res.newContribsCount}</strong></li>` +
+            `<li>Actividades/avances del Gantt a actualizar: <strong>${res.updatedActsCount}</strong></li>` +
+            `</ul>` +
+            `<p class="merge-note">Tu avance local y el de otros compañeros se conservarán sin solaparse.</p>` +
+            `<div class="field-row" style="margin-top:8px;margin-bottom:0;">` +
+            `<button type="button" class="mini-btn ok" data-action="confirm-merge">✅ Acoplar información</button>` +
+            `<button type="button" class="mini-btn" data-action="cancel-merge">Cancelar</button>` +
+            `</div>`;
+    }
+
+    function cancelMergePreview() {
+        pendingMergeData = null;
+        const box = document.getElementById('mergePreviewBox');
+        if (box) { box.style.display = 'none'; box.innerHTML = ''; }
+    }
+
+    function previewMergeFromFile(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const parsed = JSON.parse(String(reader.result || '{}'));
+                showMergePreview(parsed);
+            } catch (err) {
+                alert('No se pudo leer el archivo JSON del compañero.');
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function renderAuditLog() {
+        const box = document.getElementById('auditLogBox');
+        if (!box) return;
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const list = g.GuiaStore.auditOf(ln);
+        const { escapeHTML } = g.GuiaStore;
+        if (!list.length) {
+            box.innerHTML = '<strong>📜 Bitácora de auditoría:</strong> <span>Sin movimientos registrados aún en esta línea.</span>';
+            return;
+        }
+        box.innerHTML = `<strong>📜 Bitácora reciente (Línea ${ln}):</strong><ul>` +
+            list.slice(0, 8).map(item => `<li><span class="audit-dt">${escapeHTML(item.at.slice(0, 16).replace('T', ' '))}</span> · <b>${escapeHTML(item.action)}</b> (${escapeHTML(item.actor)}): ${escapeHTML(item.detail)}</li>`).join('') +
+            `</ul>`;
+    }
+
+    function renderRubric() {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        document.getElementById('rubricModalLinea').textContent = ln;
+        const body = document.getElementById('rubricBody');
+        if (!body) return;
+        const { rubricOf, escapeHTML } = g.GuiaStore;
+        const r = rubricOf(ln);
+        const criteria = [
+            { k: 'pertinencia', lbl: '1. Pertinencia socio-comunitaria / institucional (0–20)' },
+            { k: 'metodologia', lbl: '2. Rigor metodológico IAP (7 fases y participación) (0–20)' },
+            { k: 'rigor', lbl: '3. Solución técnica telemática y artefactos (0–20)' },
+            { k: 'sostenibilidad', lbl: '4. Sostenibilidad, apropiación y acuerdos de equipo (0–20)' },
+            { k: 'documentacion', lbl: '5. Documentación, evidencias y defensa oral (0–20)' }
+        ];
+        const total = Object.values(r.scores || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+        body.innerHTML = `
+            <div class="rubric-score-banner">Calificación estimada de predefensa: <strong id="rubricTotalBadge">${total} / 100 pts</strong></div>
+            <div class="rubric-list">${criteria.map(c => `
+                <div class="rubric-row">
+                    <label for="rub_${c.k}">${c.lbl}</label>
+                    <input type="number" id="rub_${c.k}" min="0" max="20" value="${Number(r.scores[c.k]) || 0}" data-rubric-score="${c.k}">
+                </div>`).join('')}
+            </div>
+            <div class="wiz-field" style="margin-top:10px;"><label for="rubEvaluator">Tutor(a) / Jurado evaluador</label><input id="rubEvaluator" value="${escapeHTML(r.evaluator || '')}" placeholder="Nombre del docente o jurado"></div>
+            <div class="wiz-field" style="margin-top:10px;"><label for="rubObs">Observaciones y recomendaciones de mejora</label><textarea id="rubObs" rows="3" placeholder="Anota fortalezas y correcciones antes de la defensa final...">${escapeHTML(r.observations || '')}</textarea></div>
+            <div class="field-row" style="margin-top:12px;margin-bottom:0;">
+                <button type="button" class="mini-btn ok" data-action="save-rubric">💾 Guardar evaluación</button>
+            </div>`;
+    }
+
+    function saveRubricFromUI() {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const scores = {};
+        let total = 0;
+        document.querySelectorAll('[data-rubric-score]').forEach(inp => {
+            const v = Math.max(0, Math.min(20, Number(inp.value) || 0));
+            scores[inp.dataset.rubricScore] = v;
+            total += v;
+        });
+        const evaluator = document.getElementById('rubEvaluator')?.value.trim() || '';
+        const observations = document.getElementById('rubObs')?.value.trim() || '';
+        g.GuiaStore.saveRubric(ln, { scores, evaluator, observations });
+        g.GuiaStore.logAudit(ln, 'Rúbrica tutor', `Evaluación registrada: ${total}/100 pts.`, evaluator || 'Tutor');
+        const badge = document.getElementById('rubricTotalBadge');
+        if (badge) badge.textContent = `${total} / 100 pts`;
+        g.GuiaApp?.showToast(`📝 Rúbrica guardada (${total}/100 pts)`);
+    }
+
+    function renderDefenseSlide() {
+        const host = document.getElementById('defenseSlide');
+        const cnt = document.getElementById('defenseCounter');
+        if (!host) return;
+        const ln = Number(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1) || 1;
+        const { LINEAS_INFO, FASES } = g.GuiaData;
+        const { getState, studentsOf, leaderOf, ensureGanttData, weightedGanttProgress, rubricOf, escapeHTML, K_ONBOARD, getActiveScenario } = g.GuiaStore;
+        const info = LINEAS_INFO[ln - 1] || LINEAS_INFO[0];
+        const esc = getActiveScenario(ln);
+        const onbd = getState(K_ONBOARD, null);
+        const list = studentsOf(ln);
+        const leaderId = leaderOf(ln);
+        const leader = list.find(s => s.id === leaderId);
+        const acts = ensureGanttData(ln).activities || [];
+        const ganttPct = weightedGanttProgress(acts);
+        const rub = rubricOf(ln);
+        const rubTotal = Object.values(rub.scores || {}).reduce((a, b) => a + (Number(b) || 0), 0);
+
+        const titulo = (onbd && !onbd.skipped && Number(onbd.linea) === ln && onbd.titulo) ? onbd.titulo : info.nombre;
+        const entidad = (onbd && !onbd.skipped && Number(onbd.linea) === ln && onbd.entidad) ? onbd.entidad : g.GuiaData.getDefaultEntityForScenario(ln, esc);
+        const tutor = (onbd && !onbd.skipped && Number(onbd.linea) === ln && onbd.docente) ? onbd.docente : 'Por asignar';
+
+        if (cnt) cnt.textContent = `Diapositiva ${defenseSlideIdx} de 5`;
+
+        if (defenseSlideIdx === 1) {
+            host.innerHTML = `<div class="def-cover"><span class="def-badge">PNFI en Telemática · Línea ${ln}</span>` +
+                `<h2>${escapeHTML(titulo)}</h2>` +
+                `<p class="def-sub">Escenario ${escapeHTML(esc)} · ${escapeHTML(entidad)}</p>` +
+                `<div class="def-meta-grid">` +
+                `<div><strong>Tutor(a):</strong> ${escapeHTML(tutor)}</div>` +
+                `<div><strong>Líder de grupo:</strong> ${leader ? '👑 ' + escapeHTML(leader.nombre + ' ' + leader.apellido) : 'Por asignar'}</div>` +
+                `<div><strong>Equipo:</strong> ${list.length ? list.map(s => escapeHTML(s.nombre + ' ' + s.apellido)).join(', ') : 'Sin registrar'}</div>` +
+                `</div></div>`;
+        } else if (defenseSlideIdx === 2) {
+            const trees = Array.from(document.querySelectorAll('#linesContainer .arbol-fig')).slice(0, 2).map(el => el.outerHTML).join('');
+            host.innerHTML = `<h3>2. Diagnóstico Participativo (Árbol de Problemas y Objetivos)</h3>` +
+                (trees || `<p>Abre la Fase 1 de la línea activa para visualizar los árboles participativos del diagnóstico.</p>`);
+        } else if (defenseSlideIdx === 3) {
+            const svgs = Array.from(document.querySelectorAll('#linesContainer .artifact-card')).slice(0, 3).map(el => el.outerHTML).join('');
+            host.innerHTML = `<h3>3. Artefactos Técnicos y Arquitectura Telemática</h3>` +
+                `<div class="artifact-grid">${svgs || '<p>No hay artefactos SVG cargados en esta línea.</p>'}</div>`;
+        } else if (defenseSlideIdx === 4) {
+            host.innerHTML = `<h3>4. Cronograma Gantt y Acuerdos de Participación (${ganttPct}% global)</h3>` +
+                `<div class="tbl-wrap"><table class="report-table"><thead><tr><th>Fase</th><th>Actividad</th><th>Tipo</th><th>Inicio</th><th>Fin</th><th>Días</th><th>Avance</th></tr></thead><tbody>` +
+                acts.map(a => `<tr><td>F${a.fase}</td><td>${escapeHTML(a.nombre)}</td><td>${escapeHTML(a.participacion)}</td><td>${escapeHTML(a.inicio)}</td><td>${escapeHTML(a.fin)}</td><td>${a.dias} d</td><td><strong>${a.avance}%</strong></td></tr>`).join('') +
+                `</tbody></table></div>`;
+        } else {
+            host.innerHTML = `<h3>5. Cumplimiento del Equipo y Predefensa</h3>` +
+                `<p><strong>Calificación de predefensa (Rúbrica Tutor):</strong> ${rubTotal}/100 pts</p>` +
+                (rub.observations ? `<p><strong>Observaciones del tutor:</strong> ${escapeHTML(rub.observations)}</p>` : '') +
+                `<div class="tbl-wrap"><table class="report-table"><thead><tr><th>Fase</th><th>Avance Grupal</th></tr></thead><tbody>` +
+                FASES.map((f, i) => {
+                    const gs = g.GuiaStore.groupStats(ln, i + 1);
+                    return `<tr><td>F${i + 1}. ${escapeHTML(f)}</td><td><strong>${gs.pct}%</strong> (${gs.done}/${gs.total} ítems)</td></tr>`;
+                }).join('') +
+                `</tbody></table></div>`;
+        }
+    }
+
+    function stepDefenseSlide(delta) {
+        defenseSlideIdx = Math.max(1, Math.min(5, defenseSlideIdx + delta));
+        renderDefenseSlide();
+    }
+
+    function confirmMergeBackup() {
+        if (!pendingMergeData) return;
+        const res = g.GuiaStore.applyMergePackage(pendingMergeData);
+        if (!res.valid) { alert(res.error || 'Error al acoplar.'); return; }
+        cancelMergePreview();
+        closeModal('backupModal');
+        g.GuiaApp.selectLinea(Number(res.ln) || 1, true);
+        g.GuiaApp.showToast(`🔄 Acoplado: +${res.newContribsCount} aportes y +${res.updatedActsCount} actividades`);
     }
 
     function importBackupJSON(file) {
-        const { setState, K_ONBOARD, K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_LEADER } = g.GuiaStore;
+        const { setState, K_ONBOARD, K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_LEADER, K_CHECKS_META } = g.GuiaStore;
         const reader = new FileReader();
         reader.onload = () => {
             try {
@@ -597,6 +852,7 @@
                 if (d.activeStudent && typeof d.activeStudent === 'object') setState(K_ACTIVE, d.activeStudent);
                 if (d.leader && typeof d.leader === 'object') setState(K_LEADER, d.leader);
                 if (d.checks && typeof d.checks === 'object') setState(K_CHECKS, d.checks);
+                if (d.checksMeta && typeof d.checksMeta === 'object') setState(K_CHECKS_META, d.checksMeta);
                 if (d.gantt && typeof d.gantt === 'object') setState(K_GANTT, d.gantt);
 
                 const nextLine = Number((d.onboarding && d.onboarding.linea) || parsed.activeLinea || 1);
@@ -627,8 +883,10 @@
 
     g.GuiaModals = {
         openModal, closeModal, renderProjectBanner,
-        openStudentModal, openGanttModal, openReportModal, openBackupModal,
+        openStudentModal, openGanttModal, openReportModal, openBackupModal, openRubricModal, openDefenseModal,
         renderStudents, registerStudentRecord, addStudent, removeStudent, setActiveStudent, setLeaderStudent,
-        renderReport, printAdvanceReport, exportReportPDF, exportBackupJSON, importBackupJSON, updatePwaStatusBadge
+        renderReport, printAdvanceReport, exportReportPDF,
+        exportBackupJSON, shareSyncLink, tryImportSyncFromHash, importBackupJSON, previewMergeFromFile, confirmMergeBackup, cancelMergePreview,
+        saveRubricFromUI, stepDefenseSlide, updatePwaStatusBadge
     };
 })(window);

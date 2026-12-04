@@ -41,15 +41,19 @@
         updateProgressUI(ln);
     }
 
-    function onCheckChange(ln, fnum) {
-        const { activeId, checksOf, saveChecks } = g.GuiaStore;
+    function onCheckChange(ln, fnum, changedId) {
+        const { activeId, checksOf, saveChecks, toggleCheckContributor } = g.GuiaStore;
         const sid = activeId(ln);
         const saved = checksOf(ln, sid);
         document.querySelectorAll(`input[data-line="${ln}"][data-fase="${fnum}"]`).forEach(cb => {
             saved[cb.id] = cb.checked;
+            if (changedId && cb.id === changedId && sid !== 'default') {
+                toggleCheckContributor(ln, cb.id, fnum, sid, cb.checked);
+            }
         });
         saveChecks(ln, sid, saved);
-        updateProgressUI(ln);
+        if (changedId) g.GuiaHydrate?.refreshChecklists?.(ln);
+        else updateProgressUI(ln);
     }
 
     function selectLinea(num, skipScroll, onDone) {
@@ -241,6 +245,37 @@
             const gDel = t.closest('[data-gantt-del]');
             if (gDel) { g.GuiaGantt.deleteActivity(gDel.dataset.ganttDel); return; }
 
+            const openGanttFase = t.closest('[data-open-gantt-fase]');
+            if (openGanttFase) {
+                g.GuiaModals.openGanttModal(Number(openGanttFase.dataset.openGanttFase));
+                return;
+            }
+
+            const gTogglePlan = t.closest('[data-gantt-toggle-plan]');
+            if (gTogglePlan) {
+                g.GuiaGantt.renderGantt(Number(gTogglePlan.dataset.ganttTogglePlan));
+                return;
+            }
+
+            const gApprove = t.closest('[data-gantt-approve]');
+            if (gApprove) {
+                g.GuiaGantt.approvePhase(Number(gApprove.dataset.ganttApprove));
+                return;
+            }
+
+            const contribBtn = t.closest('[data-chk-contrib]');
+            if (contribBtn) {
+                const ln = activeLinea;
+                const chkId = contribBtn.dataset.chkContrib;
+                const fnum = Number(contribBtn.dataset.chkFase);
+                const sid = contribBtn.dataset.sid;
+                if (!g.GuiaStore.isPhasePlanned(ln, fnum)) return;
+                const isDone = !contribBtn.classList.contains('done');
+                g.GuiaStore.toggleCheckContributor(ln, chkId, fnum, sid, isDone);
+                g.GuiaHydrate.refreshChecklists(ln);
+                return;
+            }
+
             const jumpBtn = t.closest('[data-jump-linea]');
             if (jumpBtn) { jumpToFase(Number(jumpBtn.dataset.jumpLinea), Number(jumpBtn.dataset.jumpFase)); return; }
 
@@ -269,7 +304,14 @@
                 else if (act === 'open-gantt') g.GuiaModals.openGanttModal();
                 else if (act === 'open-report') g.GuiaModals.openReportModal();
                 else if (act === 'open-backup') g.GuiaModals.openBackupModal();
+                else if (act === 'open-rubric') g.GuiaModals.openRubricModal();
+                else if (act === 'save-rubric') g.GuiaModals.saveRubricFromUI();
+                else if (act === 'open-defense') g.GuiaModals.openDefenseModal();
+                else if (act === 'defense-prev') g.GuiaModals.stepDefenseSlide(-1);
+                else if (act === 'defense-next') g.GuiaModals.stepDefenseSlide(1);
                 else if (act === 'export-backup') g.GuiaModals.exportBackupJSON();
+                else if (act === 'share-sync-link') g.GuiaModals.shareSyncLink();
+                else if (act === 'export-ics') g.GuiaGantt.exportGanttICS();
                 else if (act === 'install-pwa') installPWA();
                 else if (act === 'print-line') window.print();
                 else if (act === 'export-pdf') g.GuiaModals.exportReportPDF();
@@ -280,6 +322,8 @@
                 else if (act === 'gantt-add-activity') g.GuiaGantt.addActivity();
                 else if (act === 'gantt-cancel-edit') g.GuiaGantt.cancelEditActivity();
                 else if (act === 'gantt-save-edit') g.GuiaGantt.saveActivityEdit(actBtn.dataset.actId);
+                else if (act === 'confirm-merge') g.GuiaModals.confirmMergeBackup();
+                else if (act === 'cancel-merge') g.GuiaModals.cancelMergePreview();
                 return;
             }
 
@@ -312,6 +356,14 @@
             if (e.target.classList && e.target.classList.contains('wiz-invalid')) {
                 e.target.classList.remove('wiz-invalid');
             }
+            if (e.target.dataset && e.target.dataset.rubricScore) {
+                let total = 0;
+                document.querySelectorAll('[data-rubric-score]').forEach(inp => {
+                    total += Math.max(0, Math.min(20, Number(inp.value) || 0));
+                });
+                const badge = document.getElementById('rubricTotalBadge');
+                if (badge) badge.textContent = `${total} / 100 pts`;
+            }
         });
 
         document.addEventListener('change', (e) => {
@@ -321,8 +373,23 @@
                 t.value = '';
                 return;
             }
+            if (t.id === 'importMergeJsonFile') {
+                if (t.files && t.files[0]) g.GuiaModals.previewMergeFromFile(t.files[0]);
+                t.value = '';
+                return;
+            }
+            if (t.dataset && t.dataset.chkActSelect) {
+                g.GuiaStore.setCheckActivity(activeLinea, t.dataset.chkActSelect, Number(t.dataset.chkFase), t.value);
+                g.GuiaHydrate.refreshChecklists(activeLinea);
+                return;
+            }
+            if (t.dataset && t.dataset.chkEvidence) {
+                g.GuiaStore.setCheckEvidence(activeLinea, t.dataset.chkEvidence, Number(t.dataset.chkFase), t.value);
+                g.GuiaApp.showToast('📎 Evidencia guardada');
+                return;
+            }
             if (t.matches('input[type="checkbox"][data-line][data-fase]')) {
-                onCheckChange(Number(t.dataset.line), Number(t.dataset.fase));
+                onCheckChange(Number(t.dataset.line), Number(t.dataset.fase), t.id);
                 return;
             }
             if (t.id === 'ganttFilterFase' || t.id === 'ganttFilterResp' || t.id === 'ganttFilterEstado') {
@@ -383,6 +450,7 @@
         const startLine = hashMatch ? Number(hashMatch[1]) : ((onbd && onbd.completado && onbd.linea) ? Number(onbd.linea) : 1);
         selectLinea(startLine, true, () => {
             if (!onbd || !onbd.completado || onbd.skipped) g.GuiaWizard.openWizard(1);
+            else g.GuiaModals.tryImportSyncFromHash();
         });
     }
 

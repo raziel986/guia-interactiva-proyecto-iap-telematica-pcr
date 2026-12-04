@@ -178,7 +178,36 @@
         }
     }
 
-    function renderGantt() {
+    function renderPhaseApprovalBar(ln) {
+        const host = document.getElementById('ganttPhaseApproval');
+        if (!host) return;
+        const { isPhasePlanned, canApprovePhase } = g.GuiaStore;
+        const { FASES } = g.GuiaData;
+        const filterFase = document.getElementById('ganttFilterFase')?.value || 'all';
+        const targetF = filterFase !== 'all' ? Number(filterFase) : null;
+
+        const pills = FASES.map((_, i) => {
+            const f = i + 1;
+            const ok = isPhasePlanned(ln, f);
+            return `<button type="button" class="plan-pill ${ok ? 'ok' : 'lock'}" data-gantt-toggle-plan="${f}" title="${ok ? 'Fase planificada y habilitada' : 'Clic para aprobar planificación de Fase ' + f}">F${f} ${ok ? '✓' : '🔒'}</button>`;
+        }).join('');
+
+        let actionHtml = '';
+        if (targetF) {
+            const ok = isPhasePlanned(ln, targetF);
+            const chk = canApprovePhase(ln, targetF);
+            actionHtml = ok
+                ? `<span class="plan-status-ok">✅ Fase ${targetF} planificada y habilitada para ejecutar</span>`
+                : `<button type="button" class="mini-btn ok" data-gantt-approve="${targetF}" ${chk.ok ? '' : 'disabled title="' + chk.reason + '"'}>✅ Aprobar planificación Fase ${targetF}</button>` +
+                  (!chk.ok ? `<span class="plan-warn">${chk.reason}</span>` : '');
+        } else {
+            actionHtml = `<span class="plan-hint">Toca una fase (F1–F7) para aprobar su planificación y desbloquear su lista de verificación.</span>`;
+        }
+
+        host.innerHTML = `<div class="plan-bar-top"><strong>📋 Planificación obligatoria por fase:</strong><div class="plan-pills">${pills}</div></div><div class="plan-bar-actions">${actionHtml}</div>`;
+    }
+
+    function renderGantt(initialFase) {
         const { ensureGanttData, studentsOf, leaderOf, computeActivityStatus, escapeHTML } = g.GuiaStore;
         const { LINEAS_INFO } = g.GuiaData;
         const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
@@ -196,6 +225,11 @@
         if (lBadge) lBadge.textContent = leader ? `👑 Líder: ${leader.nombre} ${leader.apellido}` : '👑 Líder: Por asignar';
 
         populateFilterSelects(ln, students);
+        if (initialFase) {
+            const fSel = document.getElementById('ganttFilterFase');
+            if (fSel) fSel.value = String(initialFase);
+        }
+        renderPhaseApprovalBar(ln);
         const filtered = filterActivities(activities, getFilters(), students);
         renderKpisAndLoad(activities, students, leaderId);
         renderActivityEditor(ln, activities, students);
@@ -377,11 +411,83 @@
         act.responsables = part === 'conjunta' ? allIds : checkedIds;
         act.entregable = document.getElementById('edActEntregable').value.trim();
         act.acuerdoLider = document.getElementById('edActAcuerdo').value.trim();
+        act.updatedAt = new Date().toISOString();
 
         saveGanttData(ln, cur);
         editingActId = null;
         renderGantt();
+        g.GuiaHydrate?.refreshChecklists?.(ln);
         g.GuiaApp?.showToast('💾 Actividad y acuerdo guardados');
+    }
+
+    function approvePhase(fnum) {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const { canApprovePhase, setPhasePlanApproved } = g.GuiaStore;
+        const chk = canApprovePhase(ln, fnum);
+        if (!chk.ok) {
+            alert(chk.reason);
+            return;
+        }
+        setPhasePlanApproved(ln, fnum, true);
+        g.GuiaStore.logAudit(ln, 'Aprobación de fase', `Planificación de Fase ${fnum} aprobada por el líder.`);
+        renderGantt(fnum);
+        g.GuiaHydrate?.refreshChecklists?.(ln);
+        g.GuiaApp?.showToast(`✅ Planificación de Fase ${fnum} aprobada`);
+    }
+
+    function exportGanttICS() {
+        const { ensureGanttData, studentsOf, addDaysISO } = g.GuiaStore;
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const acts = ensureGanttData(ln).activities || [];
+        const students = studentsOf(ln);
+        const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+        const fmtDate = (iso) => String(iso || '2026-02-01').replace(/-/g, '');
+        const nowStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+
+        const events = acts.map(a => {
+            const resp = a.participacion === 'conjunta'
+                ? 'Todo el equipo'
+                : (a.responsables || []).map(id => {
+                    const s = students.find(x => x.id === id);
+                    return s ? `${s.nombre} ${s.apellido}` : '';
+                }).filter(Boolean).join(', ') || 'Por asignar';
+            const dtStart = fmtDate(a.inicio);
+            const dtEnd = fmtDate(addDaysISO(a.fin, 1));
+            const desc = `Fase ${a.fase} | Participación: ${a.participacion} | Responsable(s): ${resp} | Días: ${a.dias} | Avance: ${a.avance}%${a.acuerdoLider ? ' | Acuerdo: ' + a.acuerdoLider : ''}`;
+            return [
+                'BEGIN:VEVENT',
+                `UID:${a.id}@guia-iap-telematica-v3`,
+                `DTSTAMP:${nowStamp}`,
+                `DTSTART;VALUE=DATE:${dtStart}`,
+                `DTEND;VALUE=DATE:${dtEnd}`,
+                `SUMMARY:${escIcs(`F${a.fase}: ${a.nombre}`)}`,
+                `DESCRIPTION:${escIcs(desc)}`,
+                'BEGIN:VALARM',
+                'TRIGGER:-P1D',
+                'ACTION:DISPLAY',
+                'DESCRIPTION:Recordatorio de actividad IAP',
+                'END:VALARM',
+                'END:VEVENT'
+            ].join('\r\n');
+        }).join('\r\n');
+
+        const ics = [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//Guia Telematica IAP v3//ES',
+            'CALSCALE:GREGORIAN',
+            events,
+            'END:VCALENDAR'
+        ].join('\r\n');
+
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `cronograma-iap-L${ln}.ics`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
+        g.GuiaApp?.showToast('📅 Calendario .ics descargado');
     }
 
     function deleteActivity(actId) {
@@ -410,6 +516,6 @@
     g.GuiaGantt = {
         renderGantt, setGanttViewMode, updateActivityField,
         addActivity, editActivity, cancelEditActivity, saveActivityEdit,
-        deleteActivity, resetGantt
+        deleteActivity, resetGantt, approvePhase, exportGanttICS
     };
 })(window);

@@ -303,3 +303,122 @@
     .gantt-table input[type="date"], .gantt-inp-name { font-size: 16px; min-height: 38px; }
     .report-signatures { grid-template-columns: 1fr; gap: 18px; }
 }
+
+/* ===== Bloqueo por Fase, Aportes en Checklist y Acoplamiento ===== */
+.gantt-phase-approval {
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.plan-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: #0f294a; }
+.plan-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.plan-pill {
+    border: 1px solid #cbd5e1; border-radius: 99px; padding: 4px 10px;
+    font-size: 0.74rem; font-weight: 700; cursor: pointer; background: #fff; color: #334155;
+}
+.plan-pill.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+.plan-pill.lock { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+.plan-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
+.plan-status-ok { color: #166534; font-weight: 700; }
+.plan-warn { color: #b91c1c; font-weight: 600; font-size: 0.78rem; }
+.plan-hint { color: #475569; font-size: 0.78rem; }
+
+.chk-lock-banner {
+    background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid #d97706;
+    border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    font-size: 0.83rem; color: #78350f;
+}
+.chk-item-wrap {
+    border-bottom: 1px dashed #bbf7d0; padding: 6px 0 8px;
+}
+.chk-item-wrap:last-child { border-bottom: none; padding-bottom: 0; }
+.chk-item-wrap.locked { opacity: 0.65; }
+.chk-gantt-link {
+    margin: 5px 0 0 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.chk-act-sel {
+    padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 6px;
+    background: #fff; color: #0f294a; font-size: 0.76rem; max-width: 100%;
+}
+.chk-contribs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.chk-contrib-lbl { font-size: 0.74rem; font-weight: 700; color: #166534; }
+.contrib-chip {
+    border: 1px solid #cbd5e1; background: #fff; color: #334155;
+    border-radius: 99px; padding: 3px 9px; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+    transition: all 0.15s;
+}
+.contrib-chip:hover:not(:disabled) { border-color: #004b8d; color: #004b8d; }
+.contrib-chip.done { background: #dcfce7; border-color: #16a34a; color: #166534; font-weight: 700; }
+.contrib-chip:disabled { cursor: not-allowed; opacity: 0.6; }
+
+.merge-preview-box {
+    background: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid #004b8d;
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 0.84rem; color: #1e293b;
+}
+.merge-head { color: #0f294a; margin-bottom: 6px; }
+.merge-preview-box ul { margin: 6px 0 6px 18px; }
+.merge-warn { color: #b91c1c; font-weight: 700; margin: 4px 0; }
+.merge-note { font-size: 0.78rem; color: #475569; margin: 4px 0 0; }
+
+@media (max-width: 768px) {
+    .chk-gantt-link { margin-left: 0; margin-top: 6px; }
+    .chk-act-sel { width: 100%; font-size: 16px; min-height: 38px; }
+    .contrib-chip { min-height: 32px; padding: 4px 10px; }
+    .plan-pill { min-height: 34px; padding: 5px 11px; }
+}
+
+/* ===== Evidencias, Bitácora, Rúbrica y Modo Defensa ===== */
+.chk-ev-inp {
+    flex: 1 1 180px; min-width: 140px; padding: 4px 8px; border: 1px solid #cbd5e1;
+    border-radius: 6px; font-size: 0.76rem; background: #fff; color: #1e293b;
+}
+.audit-log-box {
+    background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 12px; font-size: 0.78rem; color: #334155;
+}
+.audit-log-box ul { margin: 6px 0 0 18px; }
+.audit-dt { color: #64748b; font-family: Consolas, monospace; font-size: 0.72rem; }
+
+.rubric-score-banner {
+    background: linear-gradient(135deg, #f0f9ff 0%, #ecfdf5 100%);
+    border: 1px solid #bae6fd; border-left: 4px solid #004b8d;
+    border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+    font-size: 0.92rem; color: #0f294a;
+}
+.rubric-list { display: flex; flex-direction: column; gap: 8px; }
+.rubric-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 12px;
+}
+.rubric-row label { font-size: 0.84rem; font-weight: 600; color: #1e293b; }
+.rubric-row input { width: 70px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 6px; text-align: center; font-weight: 700; }
+#rubObs { padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 0.86rem; width: 100%; }
+
+.defense-modal-box { max-width: 1040px; }
+.defense-body { display: flex; flex-direction: column; gap: 14px; }
+.defense-slide {
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
+    padding: 22px; min-height: 320px;
+}
+.def-cover {
+    background: linear-gradient(135deg, #091d36 0%, #004b8d 55%, #0a8754 100%);
+    color: #fff; border-radius: 12px; padding: 28px 24px; text-align: center;
+}
+.def-badge { display: inline-block; background: rgba(255,255,255,0.18); padding: 4px 12px; border-radius: 99px; font-size: 0.78rem; font-weight: 700; margin-bottom: 10px; }
+.def-cover h2 { font-size: clamp(1.25rem, 2.6vw, 1.85rem); margin-bottom: 8px; color: #fff; }
+.def-sub { font-size: 0.96rem; opacity: 0.92; margin-bottom: 18px; }
+.def-meta-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    gap: 10px; background: rgba(255,255,255,0.12); border-radius: 10px; padding: 12px; font-size: 0.84rem;
+}
+.defense-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.defense-counter { font-size: 0.82rem; font-weight: 700; color: #475569; }
+
+@media (max-width: 768px) {
+    .chk-ev-inp { width: 100%; font-size: 16px; min-height: 38px; }
+    .rubric-row { flex-direction: column; align-items: stretch; }
+    .rubric-row input { width: 100%; font-size: 16px; min-height: 40px; }
+    #rubObs { font-size: 16px; }
+    .defense-slide { padding: 14px; min-height: 240px; }
+    .def-cover { padding: 20px 14px; }
+}

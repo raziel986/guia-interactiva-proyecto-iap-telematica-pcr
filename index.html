@@ -37,6 +37,8 @@
             <button type="button" class="btn-ui ghost" data-action="open-students">👥 Estudiantes</button>
             <button type="button" class="btn-ui accent" data-action="open-gantt">📊 Gantt</button>
             <button type="button" class="btn-ui ghost" data-action="open-report">📋 Reporte de avance</button>
+            <button type="button" class="btn-ui ghost" data-action="open-rubric">📝 Rúbrica Tutor</button>
+            <button type="button" class="btn-ui accent" data-action="open-defense">📽️ Modo Defensa</button>
             <button type="button" class="btn-ui ghost" data-action="open-backup">💾 Respaldo</button>
             <button type="button" class="btn-ui accent" id="btnInstallPwa" data-action="install-pwa" style="display:none;">📲 Instalar App</button>
             <button type="button" class="btn-ui primary" data-action="print-line">🖨️ Imprimir línea actual</button>
@@ -196,6 +198,7 @@
                     <button type="button" class="gantt-view-btn active" data-gantt-view="Week">Semanas</button>
                     <button type="button" class="gantt-view-btn" data-gantt-view="Month">Meses</button>
                     <button type="button" class="mini-btn ok" data-action="gantt-add-activity">+ Actividad</button>
+                    <button type="button" class="mini-btn" data-action="export-ics">📅 .ics</button>
                     <button type="button" class="mini-btn" data-action="reset-gantt">Restablecer</button>
                 </div>
             </div>
@@ -211,6 +214,7 @@
                     <option value="done">Completadas</option>
                 </select>
             </div>
+            <div class="gantt-phase-approval" id="ganttPhaseApproval"></div>
             <div class="gantt-svg-wrap"><svg id="frappeGanttSvg"></svg></div>
             <div class="team-load-panel" id="ganttTeamLoad"></div>
             <div id="ganttActivityEditor" class="gantt-activity-editor" style="display:none;"></div>
@@ -249,15 +253,43 @@
     <div class="modal-box" style="max-width:620px;">
         <div class="modal-head"><h3>💾 Respaldo Portátil (.json) y Modo Offline (PWA)</h3><button type="button" class="modal-close" data-close-modal="backupModal">✕</button></div>
         <div class="modal-body">
-            <p class="p-06" style="font-size:0.88rem;color:#334155;">Guarda o restaura en un archivo <strong>.json</strong> la configuración de tu proyecto, integrantes, cronograma Gantt y listas de verificación para llevarlos a otro equipo.</p>
+            <p class="p-06" style="font-size:0.88rem;color:#334155;">Comparte avances entre integrantes del equipo <strong>sin solapar ni borrar el trabajo de otros</strong> usando el acoplamiento inteligente, o realiza un respaldo completo de tu dispositivo.</p>
             <div class="field-row" style="margin:12px 0;">
-                <button type="button" class="mini-btn ok" data-action="export-backup">⬇️ Exportar respaldo (.json)</button>
+                <button type="button" class="mini-btn ok" data-action="export-backup">📤 Exportar paquete de equipo (.json)</button>
+                <button type="button" class="mini-btn" data-action="share-sync-link">🔗 Compartir enlace / QR</button>
+                <label class="mini-btn leader-on" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                    🔄 Acoplar paquete de compañero (.json)
+                    <input type="file" id="importMergeJsonFile" accept=".json,application/json" style="display:none;">
+                </label>
                 <label class="mini-btn" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-                    ⬆️ Importar respaldo (.json)
+                    ♻️ Restaurar todo (reemplazar)
                     <input type="file" id="importJsonFile" accept=".json,application/json" style="display:none;">
                 </label>
             </div>
+            <div id="mergePreviewBox" class="merge-preview-box" style="display:none;"></div>
+            <div id="auditLogBox" class="audit-log-box"></div>
             <div id="pwaStatusBox" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px 14px;font-size:0.84rem;color:#334155;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="rubricModal" data-backdrop-close="rubricModal">
+    <div class="modal-box" style="max-width:760px;">
+        <div class="modal-head"><h3>📝 Rúbrica de Predefensa y Evaluación del Tutor — Línea <span id="rubricModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="rubricModal">✕</button></div>
+        <div class="modal-body" id="rubricBody"></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="defenseModal" data-backdrop-close="defenseModal">
+    <div class="modal-box defense-modal-box">
+        <div class="modal-head"><h3>📽️ Modo Presentación / Defensa de Proyecto</h3><button type="button" class="modal-close" data-close-modal="defenseModal">✕</button></div>
+        <div class="modal-body defense-body">
+            <div class="defense-slide" id="defenseSlide"></div>
+            <div class="defense-nav">
+                <button type="button" class="mini-btn" data-action="defense-prev">← Anterior</button>
+                <span id="defenseCounter" class="defense-counter">Diapositiva 1 de 5</span>
+                <button type="button" class="mini-btn ok" data-action="defense-next">Siguiente →</button>
+            </div>
         </div>
     </div>
 </div>

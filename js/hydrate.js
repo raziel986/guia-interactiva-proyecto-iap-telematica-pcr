@@ -117,18 +117,72 @@
         });
 
         applyTextScenarioRewrite(container, ln, esc, customEnt);
+        renderPhaseChecklists(container, ln);
+
+    function renderPhaseChecklists(container, ln) {
+        if (!container) return;
+        const {
+            getActiveScenario, escapeHTML, isPhasePlanned,
+            getPhaseActivities, getCheckMeta, getAllowedContributorsForActivity, leaderOf
+        } = g.GuiaStore;
+        const { getChecklistItems } = g.GuiaData;
+        const esc = getActiveScenario(ln);
+        const leaderId = leaderOf(ln);
 
         container.querySelectorAll('.phase-checklist[data-chk-fase]').forEach(box => {
             const fnum = Number(box.dataset.chkFase);
             const items = getChecklistItems(ln, fnum, esc);
+            const planned = isPhasePlanned(ln, fnum);
+            const phaseActs = getPhaseActivities(ln, fnum);
             const f1Badge = (fnum === 1)
                 ? ` · ${esc === 'Institucional' ? '🏫 Institucional (con identidad organizacional)' : '🏘️ Comunitario (sin identidad organizacional)'}`
                 : '';
+
+            const lockBanner = planned ? '' :
+                `<div class="chk-lock-banner">` +
+                `<div><strong>🔒 Planificación Gantt obligatoria (Fase ${fnum}):</strong> Define las actividades, fechas y responsables de esta fase en el Gantt y apruébala antes de registrar avances.</div>` +
+                `<button type="button" class="mini-btn ok" data-open-gantt-fase="${fnum}">📊 Planificar Fase ${fnum} en el Gantt</button>` +
+                `</div>`;
+
+            const listHtml = items.map((txt, idx) => {
+                const chkId = `chk_L${ln}_F${fnum}_${idx + 1}`;
+                const meta = getCheckMeta(ln, chkId, fnum);
+                const allowed = getAllowedContributorsForActivity(ln, meta.activity);
+                const actOpts = phaseActs.map(a =>
+                    `<option value="${a.id}" ${a.id === meta.activityId ? 'selected' : ''}>📊 ${escapeHTML(a.nombre)} (${a.participacion})</option>`
+                ).join('');
+                const contribChips = allowed.length
+                    ? allowed.map(s => {
+                        const isDone = !!(meta.contributors[s.id] && meta.contributors[s.id].done);
+                        return `<button type="button" class="contrib-chip ${isDone ? 'done' : ''}" data-chk-contrib="${chkId}" data-chk-fase="${fnum}" data-sid="${s.id}" ${planned ? '' : 'disabled'}>${isDone ? '✓' : '+'} ${s.id === leaderId ? '👑 ' : ''}${escapeHTML(s.nombre)} ${escapeHTML(s.apellido.charAt(0))}.</button>`;
+                    }).join('')
+                    : `<span class="resp-none">Sin responsables en esta actividad del Gantt</span>`;
+
+                return `<div class="chk-item-wrap ${planned ? '' : 'locked'}">` +
+                    `<label class="chk-item"><input type="checkbox" id="${chkId}" data-line="${ln}" data-fase="${fnum}" ${planned ? '' : 'disabled'}><span>${escapeHTML(txt)}</span></label>` +
+                    `<div class="chk-gantt-link">` +
+                    `<select class="chk-act-sel" data-chk-act-select="${chkId}" data-chk-fase="${fnum}" ${planned ? '' : 'disabled'} aria-label="Actividad del Gantt vinculada">${actOpts || '<option value="">Sin actividades en Fase ' + fnum + '</option>'}</select>` +
+                    `<div class="chk-contribs"><span class="chk-contrib-lbl">Aportan:</span>${contribChips}</div>` +
+                    `<input type="text" class="chk-ev-inp" data-chk-evidence="${chkId}" data-chk-fase="${fnum}" value="${escapeHTML(meta.evidence || '')}" placeholder="📎 Evidencia / nota de campo..." ${planned ? '' : 'disabled'}>` +
+                    `</div></div>`;
+            }).join('');
+
             box.innerHTML =
-                `<div class="chk-header"><strong>✅ Lista de verificación — Fase ${fnum}${f1Badge}</strong>` +
+                `<div class="chk-header"><strong>${planned ? '✅' : '🔒'} Lista de verificación — Fase ${fnum}${f1Badge}</strong>` +
                 `<span class="chk-counter" id="chkCount_L${ln}_F${fnum}">0/${items.length} completados</span></div>` +
-                `<div class="chk-list">${items.map((txt, idx) => `<label class="chk-item"><input type="checkbox" id="chk_L${ln}_F${fnum}_${idx + 1}" data-line="${ln}" data-fase="${fnum}"><span>${escapeHTML(txt)}</span></label>`).join('')}</div>`;
+                lockBanner +
+                `<div class="chk-list">${listHtml}</div>`;
         });
+    }
+
+    function refreshChecklists(ln) {
+        const host = document.getElementById('linesContainer');
+        if (!host) return;
+        renderPhaseChecklists(host, Number(ln));
+        if (g.GuiaApp && typeof g.GuiaApp.applyChecksForActive === 'function') {
+            g.GuiaApp.applyChecksForActive(Number(ln));
+        }
+    }
 
         container.querySelectorAll('.fase-header').forEach(header => {
             header.setAttribute('role', 'button');
@@ -195,6 +249,6 @@
         handleSearch('');
     }
 
-    g.GuiaHydrate = { mountLinea, hydrateLinea, handleSearch, clearSearch };
+    g.GuiaHydrate = { mountLinea, hydrateLinea, renderPhaseChecklists, refreshChecklists, handleSearch, clearSearch };
 })(window);
 
