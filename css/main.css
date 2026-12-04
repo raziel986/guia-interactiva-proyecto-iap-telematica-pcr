@@ -591,11 +591,13 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
 /* ===== Sidebar Responsive (estilo Bootstrap Offcanvas) ===== */
 .mobile-navbar {
     position: sticky; top: 0; z-index: 95;
-    display: flex; align-items: center; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--border); padding: 10px 16px;
     box-shadow: 0 2px 10px rgba(0,0,0,0.04);
 }
+.topbar-brand { font-weight: 800; color: var(--navy); font-size: 0.95rem; white-space: nowrap; }
+.topbar-quick { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .mobile-navbar .search-wrap { flex: 1 1 auto; max-width: 520px; }
 .sidebar-toggle-btn {
     display: none; align-items: center; gap: 6px;
@@ -647,6 +649,7 @@ footer { text-align: center; padding: 30px 20px; color: #64748b; font-size: 0.84
 
 @media (max-width: 992px) {
     .sidebar-toggle-btn { display: inline-flex; }
+    .topbar-brand, .topbar-quick { display: none; }
     .mobile-navbar .search-wrap { max-width: none; }
     .sidebar {
         position: fixed; top: 0; left: 0; bottom: 0; z-index: 990;

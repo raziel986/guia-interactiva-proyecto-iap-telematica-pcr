@@ -14,8 +14,8 @@
 <link rel="stylesheet" href="vendor/frappe-gantt/frappe-gantt.min.css">
 <link rel="stylesheet" href="vendor/shepherd/shepherd.css">
 <link rel="stylesheet" href="vendor/shepherd/theme.css">
-<link rel="stylesheet" href="css/main.css">
-<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/main.css?v=20">
+<link rel="stylesheet" href="css/components.css?v=20">
 </head>
 <body>
 <div class="progress-bar" id="progressBar"></div>
@@ -26,11 +26,16 @@
     <p class="credits"><strong>Autor:</strong> Licdo. Carlos Noguera &mdash; E.T.C. "Pedro Curiel Ramírez" &nbsp;|&nbsp; Estructura de 7 fases: <strong>Dra. Yaritza Munello</strong></p>
 </header>
 
-<div class="mobile-navbar">
+<div class="mobile-navbar topbar-bar">
     <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" data-action="toggle-sidebar" aria-label="Abrir menú" aria-expanded="false">☰ Menú</button>
+    <span class="topbar-brand">📡 Guía IAP v3</span>
     <div class="search-wrap">
         <input type="search" id="searchInput" placeholder="Buscar en la línea activa (ej. VLAN, SCRUM, SLA, Ley)...">
         <button type="button" class="search-clear" id="searchClear" data-action="clear-search">✕</button>
+    </div>
+    <div class="topbar-quick">
+        <button type="button" class="btn-ui accent" data-action="open-gantt">📊 Gantt</button>
+        <button type="button" class="btn-ui ghost" data-action="open-qr">📱 QR</button>
     </div>
 </div>
 
