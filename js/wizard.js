@@ -181,15 +181,16 @@
                 </div>`;
         } else if (wizStep === 3) {
             const list = studentsOf(wizDraft.linea);
+            const leaderId = g.GuiaStore.leaderOf(wizDraft.linea);
             body.innerHTML = `<h3>Paso 3: Equipo Investigador — Línea ${wizDraft.linea} (mín. 1, máx. 5)</h3>
-                <p class="wizard-sub">Registra al menos 1 integrante del proyecto para llevar su avance individual y reporte nominal.</p>
+                <p class="wizard-sub">Registra a los integrantes del proyecto y designa al <strong>Líder de grupo</strong> (quien coordinará los acuerdos de participación en el Gantt).</p>
                 ${errHtml}
                 <div class="field-row">
                     <input id="wizStudNombre" class="${inv('wizStudNombre')}" placeholder="Nombre *"><input id="wizStudApellido" class="${inv('wizStudApellido')}" placeholder="Apellido *"><input id="wizStudCedula" placeholder="Cédula">
                     <button type="button" class="mini-btn ok" data-action="wiz-add-student">+ Agregar</button>
                 </div>
-                <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Acción</th></tr></thead><tbody>
-                ${list.length ? list.map(s => `<tr><td>${escapeHTML(s.nombre)}</td><td>${escapeHTML(s.apellido)}</td><td>${escapeHTML(s.cedula || '-')}</td><td><button type="button" class="mini-btn danger" data-wiz-rm-stud="${s.id}">Quitar</button></td></tr>`).join('') : '<tr><td colspan="4">Aún no hay integrantes registrados. Agrega al menos 1 integrante para continuar.</td></tr>'}
+                <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Líder</th><th>Acción</th></tr></thead><tbody>
+                ${list.length ? list.map(s => `<tr class="${s.id === leaderId ? 'leader-row' : ''}"><td>${escapeHTML(s.nombre)}</td><td>${escapeHTML(s.apellido)}</td><td>${escapeHTML(s.cedula || '-')}</td><td><button type="button" class="mini-btn ${s.id === leaderId ? 'leader-on' : ''}" data-wiz-leader="${s.id}">${s.id === leaderId ? '👑 Líder' : 'Hacer líder'}</button></td><td><button type="button" class="mini-btn danger" data-wiz-rm-stud="${s.id}">Quitar</button></td></tr>`).join('') : '<tr><td colspan="5">Aún no hay integrantes registrados. Agrega al menos 1 integrante para continuar.</td></tr>'}
                 </tbody></table></div>`;
         } else if (wizStep === 4) {
             const info = LINEAS_INFO[wizDraft.linea - 1];
@@ -205,6 +206,8 @@
         } else if (wizStep === 5) {
             const info = LINEAS_INFO[wizDraft.linea - 1];
             const list = studentsOf(wizDraft.linea);
+            const leaderId = g.GuiaStore.leaderOf(wizDraft.linea);
+            const leader = list.find(s => s.id === leaderId);
             const tituloShow = wizDraft.titulo || `Proyecto IAP — ${info.nombre}`;
             body.innerHTML = `<h3>Paso 5: Confirmar Configuración del Proyecto</h3>
                 <p class="wizard-sub">Revisa tu resumen. Al confirmar se activará la Línea ${wizDraft.linea} y podrás editar estos datos cuando quieras.</p>
@@ -214,6 +217,7 @@
                     <p><strong>Escenario y contexto:</strong> ${escapeHTML(wizDraft.escenario)} · ${escapeHTML(wizDraft.entidad || info.lugar)} (${escapeHTML(wizDraft.ubicacion)})</p>
                     <p><strong>Título tentativo:</strong> ${escapeHTML(tituloShow)}</p>
                     <p><strong>Tutor / Fecha / Duración:</strong> ${escapeHTML(wizDraft.docente || 'Por definir')} · Inicio: ${escapeHTML(wizDraft.fechaInicio)} · ${Number(wizDraft.semanas) || 28} semanas</p>
+                    <p><strong>Líder de grupo:</strong> ${leader ? '👑 ' + escapeHTML(leader.nombre + ' ' + leader.apellido) : 'Por definir'}</p>
                     <p><strong>Equipo (${list.length}/5):</strong> ${list.length ? list.map(s => escapeHTML(s.nombre + ' ' + s.apellido)).join(', ') : 'Sin integrantes registrados aún'}</p>
                 </div>`;
         }
@@ -240,14 +244,7 @@
         });
         setState(K_ONBOARD, finalData);
 
-        const allGantt = getState(K_GANTT, {});
-        if (!allGantt[String(finalData.linea)]) {
-            const wPerPhase = Math.max(2, Math.round((Number(finalData.semanas) || 28) / 7));
-            const obj = {};
-            for (let f = 1; f <= 7; f++) obj['F' + f] = { start: (f - 1) * wPerPhase, weeks: wPerPhase };
-            allGantt[String(finalData.linea)] = obj;
-            setState(K_GANTT, allGantt);
-        }
+        g.GuiaStore.ensureGanttData(finalData.linea);
 
         document.getElementById('wizardOverlay').classList.remove('open');
         g.GuiaApp.selectLinea(finalData.linea, true);

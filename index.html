@@ -176,39 +176,69 @@
                 <input id="newCedula" placeholder="Cédula">
                 <button type="button" class="mini-btn ok" data-action="add-student">+ Agregar</button>
             </div>
-            <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="studentRows"></tbody></table></div>
-            <p class="modal-note">El estudiante activo es quien marca la lista de chequeo. Su avance se guarda automáticamente en localStorage.</p>
+            <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Activo</th><th>Líder</th><th>Acciones</th></tr></thead><tbody id="studentRows"></tbody></table></div>
+            <p class="modal-note">El estudiante activo es quien marca la lista de chequeo. El <strong>👑 Líder de grupo</strong> coordina los acuerdos de participación en el Gantt. Todo se guarda en localStorage.</p>
         </div>
     </div>
 </div>
 
 <div class="modal-overlay" id="ganttModal" data-backdrop-close="ganttModal">
-    <div class="modal-box">
-        <div class="modal-head"><h3>📊 Diagrama de Gantt interactivo — Línea <span id="ganttModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="ganttModal">✕</button></div>
+    <div class="modal-box gantt-modal-box">
+        <div class="modal-head"><h3>📊 Cronograma Gantt y Acuerdos — Línea <span id="ganttModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="ganttModal">✕</button></div>
         <div class="modal-body">
             <div class="gantt-toolbar">
-                <span class="modal-line-tag" id="ganttModalTag">Línea 1</span>
+                <div class="gantt-toolbar-left">
+                    <span class="modal-line-tag" id="ganttModalTag">Línea 1</span>
+                    <span class="leader-pill" id="ganttLeaderBadge">👑 Líder: Por asignar</span>
+                </div>
                 <div class="gantt-view-btns">
+                    <button type="button" class="gantt-view-btn" data-gantt-view="Day">Días</button>
                     <button type="button" class="gantt-view-btn active" data-gantt-view="Week">Semanas</button>
                     <button type="button" class="gantt-view-btn" data-gantt-view="Month">Meses</button>
+                    <button type="button" class="mini-btn ok" data-action="gantt-add-activity">+ Actividad</button>
                     <button type="button" class="mini-btn" data-action="reset-gantt">Restablecer</button>
                 </div>
             </div>
+            <div class="gantt-kpis" id="ganttKpis"></div>
+            <div class="gantt-filters" id="ganttFilters">
+                <select id="ganttFilterFase" aria-label="Filtrar por fase"><option value="all">Todas las fases</option></select>
+                <select id="ganttFilterResp" aria-label="Filtrar por responsable"><option value="all">Todos los responsables</option></select>
+                <select id="ganttFilterEstado" aria-label="Filtrar por estado">
+                    <option value="all">Todos los estados</option>
+                    <option value="late">Atrasadas</option>
+                    <option value="progress">En progreso</option>
+                    <option value="pending">Pendientes</option>
+                    <option value="done">Completadas</option>
+                </select>
+            </div>
             <div class="gantt-svg-wrap"><svg id="frappeGanttSvg"></svg></div>
-            <div class="tbl-wrap"><table class="gantt-table"><thead><tr><th>Fase</th><th>Inicio (sem)</th><th>Semanas</th><th>Fechas estimadas</th><th>Avance grupo</th></tr></thead><tbody id="ganttRows"></tbody></table></div>
-            <p class="modal-note">Arrastra o redimensiona las barras en el gráfico superior, o ajusta las semanas en la tabla. Todo se guarda en localStorage.</p>
+            <div class="team-load-panel" id="ganttTeamLoad"></div>
+            <div id="ganttActivityEditor" class="gantt-activity-editor" style="display:none;"></div>
+            <div class="tbl-wrap"><table class="gantt-table"><thead><tr><th>Fase</th><th>Actividad</th><th>Participación</th><th>Responsable(s)</th><th>Inicio</th><th>Fin</th><th>Días</th><th>% Avance</th><th>Estado</th><th>Acciones</th></tr></thead><tbody id="ganttRows"></tbody></table></div>
+            <p class="modal-note">El líder de grupo establece acuerdos de participación <strong>conjunta</strong> (todo el equipo), <strong>particular</strong> (asignación individual) o <strong>mixta</strong>. Editar inicio, fin o días sincroniza automáticamente el cronograma.</p>
         </div>
     </div>
 </div>
 
 <div class="modal-overlay" id="reportModal" data-backdrop-close="reportModal">
-    <div class="modal-box">
+    <div class="modal-box report-modal-box">
         <div class="modal-head"><h3>📋 Reporte de avance — Línea <span id="reportModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="reportModal">✕</button></div>
         <div class="modal-body">
-            <div class="field-row"><span class="modal-line-tag" id="reportModalTag">Línea 1</span><button type="button" class="mini-btn ok no-print" data-action="export-pdf">📄 Descargar PDF</button><button type="button" class="mini-btn no-print" data-action="print-report">🖨️ Imprimir</button></div>
-            <div class="report-chart-card no-print">
-                <h4>📊 Progreso comparativo por fase (Chart.js)</h4>
-                <div class="report-chart-box"><canvas id="reportChartCanvas"></canvas></div>
+            <div class="field-row report-actions-row">
+                <span class="modal-line-tag" id="reportModalTag">Línea 1</span>
+                <select id="reportFilterResp" class="no-print" aria-label="Filtrar reporte por estudiante"><option value="all">Equipo completo</option></select>
+                <button type="button" class="mini-btn ok no-print" data-action="export-pdf">📄 Descargar PDF</button>
+                <button type="button" class="mini-btn no-print" data-action="print-report">🖨️ Imprimir</button>
+            </div>
+            <div class="report-charts-grid no-print">
+                <div class="report-chart-card">
+                    <h4>📊 Progreso comparativo por fase</h4>
+                    <div class="report-chart-box"><canvas id="reportChartCanvas"></canvas></div>
+                </div>
+                <div class="report-chart-card">
+                    <h4>👥 Carga y cumplimiento por integrante</h4>
+                    <div class="report-chart-box"><canvas id="reportTeamChartCanvas"></canvas></div>
+                </div>
             </div>
             <div id="reportContent"></div>
         </div>

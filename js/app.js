@@ -228,6 +228,19 @@
                 return;
             }
 
+            const wizLead = t.closest('[data-wiz-leader]');
+            if (wizLead) {
+                g.GuiaStore.setLeader(g.GuiaWizard.getDraft().linea, wizLead.dataset.wizLeader);
+                g.GuiaWizard.renderWizardStep();
+                return;
+            }
+
+            const gEdit = t.closest('[data-gantt-edit]');
+            if (gEdit) { g.GuiaGantt.editActivity(gEdit.dataset.ganttEdit); return; }
+
+            const gDel = t.closest('[data-gantt-del]');
+            if (gDel) { g.GuiaGantt.deleteActivity(gDel.dataset.ganttDel); return; }
+
             const jumpBtn = t.closest('[data-jump-linea]');
             if (jumpBtn) { jumpToFase(Number(jumpBtn.dataset.jumpLinea), Number(jumpBtn.dataset.jumpFase)); return; }
 
@@ -264,12 +277,16 @@
                 else if (act === 'scroll-top') window.scrollTo({ top: 0, behavior: 'smooth' });
                 else if (act === 'add-student') g.GuiaModals.addStudent();
                 else if (act === 'reset-gantt') g.GuiaGantt.resetGantt();
+                else if (act === 'gantt-add-activity') g.GuiaGantt.addActivity();
+                else if (act === 'gantt-cancel-edit') g.GuiaGantt.cancelEditActivity();
+                else if (act === 'gantt-save-edit') g.GuiaGantt.saveActivityEdit(actBtn.dataset.actId);
                 return;
             }
 
             const studBtn = t.closest('[data-stud-act]');
             if (studBtn) {
                 if (studBtn.dataset.studAct === 'activate') g.GuiaModals.setActiveStudent(studBtn.dataset.ln, studBtn.dataset.sid);
+                else if (studBtn.dataset.studAct === 'leader') g.GuiaModals.setLeaderStudent(studBtn.dataset.ln, studBtn.dataset.sid);
                 else if (studBtn.dataset.studAct === 'remove') g.GuiaModals.removeStudent(studBtn.dataset.ln, studBtn.dataset.sid);
                 return;
             }
@@ -308,8 +325,42 @@
                 onCheckChange(Number(t.dataset.line), Number(t.dataset.fase));
                 return;
             }
-            if (t.dataset && t.dataset.ganttField) {
-                g.GuiaGantt.setGantt(t.dataset.ganttLn, Number(t.dataset.ganttF), t.dataset.ganttField, t.value);
+            if (t.id === 'ganttFilterFase' || t.id === 'ganttFilterResp' || t.id === 'ganttFilterEstado') {
+                g.GuiaGantt.renderGantt();
+                return;
+            }
+            if (t.id === 'reportFilterResp') {
+                g.GuiaModals.renderReport();
+                return;
+            }
+            if (t.dataset && t.dataset.actId && t.dataset.actField) {
+                g.GuiaGantt.updateActivityField(t.dataset.actId, t.dataset.actField, t.value);
+                return;
+            }
+            if (t.id === 'edActInicio' || t.id === 'edActFin') {
+                const ini = document.getElementById('edActInicio');
+                const fin = document.getElementById('edActFin');
+                const dias = document.getElementById('edActDias');
+                if (ini && fin && dias && ini.value && fin.value) {
+                    if (fin.value < ini.value) fin.value = ini.value;
+                    dias.value = g.GuiaStore.diffDaysISO(ini.value, fin.value);
+                }
+                return;
+            }
+            if (t.id === 'edActDias') {
+                const ini = document.getElementById('edActInicio');
+                const fin = document.getElementById('edActFin');
+                if (ini && fin && ini.value) {
+                    fin.value = g.GuiaStore.endFromDaysISO(ini.value, t.value);
+                }
+                return;
+            }
+            if (t.id === 'edActPart') {
+                const isConj = t.value === 'conjunta';
+                document.querySelectorAll('#ganttActivityEditor .resp-checks input').forEach(cb => {
+                    if (isConj) cb.checked = true;
+                });
+                return;
             }
         });
 
