@@ -9,6 +9,8 @@
     let qrCurrentUrl = '';
     let qrCamStream = null;
     let qrScanTimer = null;
+    let qrAnimTimer = null;
+    let qrRxBuffer = { sid: '', total: 0, parts: {} };
 
     function openModal(id) {
         g.GuiaStore.migrateState();
@@ -59,6 +61,7 @@
     function openBackupModal() { cancelMergePreview(); renderAuditLog(); updatePwaStatusBadge(); openModal('backupModal'); }
     function openQrModal(mode) { qrMode = mode || 'sync'; renderQrModal(); openModal('qrModal'); }
     function stopQrCamera() {
+        if (qrAnimTimer) { clearInterval(qrAnimTimer); qrAnimTimer = null; }
         if (qrScanTimer) { clearInterval(qrScanTimer); qrScanTimer = null; }
         if (qrCamStream) { qrCamStream.getTracks().forEach(t => t.stop()); qrCamStream = null; }
         const v = document.getElementById('qrVideo');
@@ -637,8 +640,98 @@
         openQrModal('sync');
     }
 
+    function buildCompactQrPayload() {
+        const {
+            getState, studentsOf, activeId, leaderOf, ensureTeamProjectId, ensureGanttData, checksOf, checksMetaOf,
+            K_ONBOARD
+        } = g.GuiaStore;
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const projId = ensureTeamProjectId();
+        const sid = activeId(ln);
+        const list = studentsOf(ln);
+        const curStud = list.find(s => s.id === sid);
+        const lid = leaderOf(ln);
+        const onbd = getState(K_ONBOARD, null);
+
+        // Compact checks: only true items
+        const rawChecks = checksOf(ln, sid);
+        const compactChecks = {};
+        Object.keys(rawChecks).forEach(k => { if (rawChecks[k]) compactChecks[k] = 1; });
+
+        // Compact checksMeta: only items with contributors or evidence
+        const rawMeta = checksMetaOf(ln);
+        const compactMeta = {};
+        Object.keys(rawMeta).forEach(k => {
+            const m = rawMeta[k];
+            if (!m) return;
+            const hasC = m.contributors && Object.keys(m.contributors).length > 0;
+            if (hasC || m.evidence) {
+                compactMeta[k] = { a: m.activityId || '', c: m.contributors || {}, e: m.evidence || '', u: m.updatedAt || '' };
+            }
+        });
+
+        // Compact gantt: only essential fields
+        const gd = ensureGanttData(ln);
+        const compactActs = (gd.activities || []).map(a => ({
+            id: a.id, f: a.fase, n: a.nombre, p: a.participacion,
+            r: a.responsables, i: a.inicio, e: a.fin, d: a.dias, v: a.avance, u: a.updatedAt || ''
+        }));
+
+        return {
+            app: 'GuiaTelematicaAdaptadaV3',
+            compact: 1,
+            ln: Number(ln),
+            pid: projId,
+            by: { id: sid, n: curStud ? `${curStud.nombre} ${curStud.apellido}` : 'Equipo', l: !!(curStud && curStud.id === lid) || list.length <= 1 ? 1 : 0 },
+            st: list.map(s => ({ id: s.id, n: s.nombre, a: s.apellido, c: s.cedula || '' })),
+            lid: lid || '',
+            pp: gd.phasePlans || {},
+            act: compactActs,
+            chk: compactChecks,
+            cm: compactMeta,
+            ob: onbd ? { linea: Number(ln), teamProjectId: projId } : null
+        };
+    }
+
+    function expandCompactQrPayload(p) {
+        if (!p || !p.compact) return p;
+        const ln = String(p.ln || 1);
+        const students = {};
+        students[ln] = (p.st || []).map(s => ({ id: s.id, nombre: s.n, apellido: s.a, cedula: s.c || '' }));
+        const leader = {};
+        if (p.lid) leader[ln] = p.lid;
+        const checks = {};
+        checks[ln] = {};
+        if (p.by && p.by.id) {
+            checks[ln][p.by.id] = {};
+            Object.keys(p.chk || {}).forEach(k => { checks[ln][p.by.id][k] = true; });
+        }
+        const checksMeta = {};
+        checksMeta[ln] = {};
+        Object.keys(p.cm || {}).forEach(k => {
+            const m = p.cm[k];
+            checksMeta[ln][k] = { activityId: m.a || '', contributors: m.c || {}, evidence: m.e || '', updatedAt: m.u || '' };
+        });
+        const gantt = {};
+        gantt[ln] = {
+            phasePlans: p.pp || {},
+            activities: (p.act || []).map(a => ({
+                id: a.id, fase: a.f, nombre: a.n, participacion: a.p,
+                responsables: a.r || [], inicio: a.i, fin: a.e, dias: a.d, avance: a.v, updatedAt: a.u || ''
+            }))
+        };
+        return {
+            app: 'GuiaTelematicaAdaptadaV3',
+            schemaVersion: 4,
+            activeLinea: Number(ln),
+            exportedAt: new Date().toISOString(),
+            exportedBy: { studentId: p.by?.id || '', nombre: p.by?.n || 'Compañero', isLeader: !!(p.by && p.by.l) },
+            data: { onboarding: p.ob, students, leader, checks, checksMeta, gantt }
+        };
+    }
+
     function buildQrSyncUrl() {
-        const payload = buildSyncPayload();
+        const payload = buildCompactQrPayload();
         const jsonStr = JSON.stringify(payload);
         const b64 = btoa(unescape(encodeURIComponent(jsonStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const baseUrl = location.href.split('#')[0];
@@ -671,21 +764,13 @@
             return;
         }
 
-        if (qrCurrentUrl.length > 2600) {
-            wrap.innerHTML = '<div class="qr-too-big">⚠️ El paquete es muy grande para un código QR. Usa <strong>Copiar enlace</strong> o <strong>Exportar .json</strong> en Respaldo.</div>';
-            if (status) status.textContent = `Tamaño actual: ${qrCurrentUrl.length} caracteres (máx. ~2600 para QR).`;
-            return;
-        }
-
-        try {
+        function drawQrToCanvas(text, canvas) {
             const qr = g.qrcode(0, 'L');
-            qr.addData(qrCurrentUrl);
+            qr.addData(text);
             qr.make();
             const count = qr.getModuleCount();
             const cell = Math.max(3, Math.floor(220 / count));
             const size = count * cell + 16;
-            const canvas = document.createElement('canvas');
-            canvas.id = 'qrGeneratedCanvas';
             canvas.width = size;
             canvas.height = size;
             const ctx = canvas.getContext('2d');
@@ -697,13 +782,43 @@
                     if (qr.isDark(r, c)) ctx.fillRect(8 + c * cell, 8 + r * cell, cell, cell);
                 }
             }
+        }
+
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.id = 'qrGeneratedCanvas';
             wrap.innerHTML = '';
             wrap.appendChild(canvas);
-            if (status) {
-                status.textContent = qrMode === 'app'
-                    ? `Escanea para abrir la Guía IAP en la Línea ${ln}.`
-                    : `Escanea este QR desde otro teléfono para acoplar tus avances de la Línea ${ln}.`;
+
+            if (qrCurrentUrl.length <= 1800) {
+                drawQrToCanvas(qrCurrentUrl, canvas);
+                if (status) {
+                    status.textContent = qrMode === 'app'
+                        ? `Escanea para abrir la Guía IAP en la Línea ${ln}.`
+                        : `Escanea este QR desde otro teléfono para acoplar tus avances de la Línea ${ln}.`;
+                }
+                return;
             }
+
+            // QR Dinámico Animado (multi-parte) para paquetes grandes
+            const syncMatch = qrCurrentUrl.match(/#sync=([A-Za-z0-9\-_]+)$/);
+            const rawB64 = syncMatch ? syncMatch[1] : qrCurrentUrl;
+            const chunkSize = 550;
+            const total = Math.ceil(rawB64.length / chunkSize);
+            const sid = Date.now().toString(36).slice(-4);
+            const frames = Array.from({ length: total }, (_, i) =>
+                `QRSYNC|${sid}|${i}|${total}|${rawB64.slice(i * chunkSize, (i + 1) * chunkSize)}`
+            );
+            let idx = 0;
+            const renderFrame = () => {
+                drawQrToCanvas(frames[idx], canvas);
+                if (status) {
+                    status.textContent = `🎬 QR Dinámico: Parte ${idx + 1} de ${total} — Mantén la cámara de tu compañero apuntando.`;
+                }
+                idx = (idx + 1) % total;
+            };
+            renderFrame();
+            qrAnimTimer = setInterval(renderFrame, 280);
         } catch (e) {
             wrap.innerHTML = '<div class="qr-too-big">⚠️ No se pudo generar el QR. Usa <strong>Copiar enlace</strong>.</div>';
         }
@@ -735,6 +850,33 @@
 
     function processQrText(raw) {
         const txt = String(raw || '').trim();
+        if (txt.startsWith('QRSYNC|')) {
+            const parts = txt.split('|');
+            if (parts.length >= 5) {
+                const sid = parts[1];
+                const idx = Number(parts[2]);
+                const total = Number(parts[3]);
+                const chunk = parts.slice(4).join('|');
+                if (qrRxBuffer.sid !== sid || qrRxBuffer.total !== total) {
+                    qrRxBuffer = { sid, total, parts: {} };
+                }
+                qrRxBuffer.parts[idx] = chunk;
+                const got = Object.keys(qrRxBuffer.parts).length;
+                const st = document.getElementById('qrScanStatus');
+                if (st) st.textContent = `📥 Capturando QR Dinámico: ${got}/${total} partes...`;
+                if (got >= total) {
+                    let fullB64 = '';
+                    for (let i = 0; i < total; i++) fullB64 += (qrRxBuffer.parts[i] || '');
+                    qrRxBuffer = { sid: '', total: 0, parts: {} };
+                    stopQrCamera();
+                    closeModal('qrModal');
+                    window.location.hash = 'sync=' + fullB64;
+                    tryImportSyncFromHash();
+                    return true;
+                }
+            }
+            return false;
+        }
         const m = txt.match(/#sync=([A-Za-z0-9\-_]+)/);
         if (m) {
             stopQrCamera();
@@ -796,7 +938,8 @@
             let b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
             while (b64.length % 4) b64 += '=';
             const jsonStr = decodeURIComponent(escape(atob(b64)));
-            const parsed = JSON.parse(jsonStr);
+            const rawParsed = JSON.parse(jsonStr);
+            const parsed = expandCompactQrPayload(rawParsed);
             if (history.replaceState) history.replaceState(null, '', '#L' + (parsed.activeLinea || 1));
             openBackupModal();
             showMergePreview(parsed);
