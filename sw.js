@@ -1,11 +1,14 @@
 const CACHE_PREFIX = 'guia-telematica-v3-';
-const CACHE_NAME = CACHE_PREFIX + '6';
+const CACHE_NAME = CACHE_PREFIX + '7';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png',
   './icons/icon.svg',
   './vendor/frappe-gantt/frappe-gantt.min.css',
   './vendor/frappe-gantt/frappe-gantt.min.js',

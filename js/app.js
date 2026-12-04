@@ -119,14 +119,26 @@
         }
     }
 
+    function isIosSafari() {
+        const ua = navigator.userAgent || '';
+        const isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        return isIos && !isStandalone;
+    }
+
     function installPWA() {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        deferredInstallPrompt.userChoice.finally(() => {
-            deferredInstallPrompt = null;
-            const btn = document.getElementById('btnInstallPwa');
-            if (btn) btn.style.display = 'none';
-        });
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.finally(() => {
+                deferredInstallPrompt = null;
+                const btn = document.getElementById('btnInstallPwa');
+                if (btn) btn.style.display = 'none';
+            });
+            return;
+        }
+        if (isIosSafari()) {
+            showToast('En Safari: pulsa Compartir (↑) y "Agregar a pantalla de inicio"');
+        }
     }
 
     function initPWA() {
@@ -135,11 +147,17 @@
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
         }
+        const btn = document.getElementById('btnInstallPwa');
+        if (btn && isIosSafari()) btn.style.display = 'inline-flex';
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredInstallPrompt = e;
-            const btn = document.getElementById('btnInstallPwa');
             if (btn) btn.style.display = 'inline-flex';
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            if (btn) btn.style.display = 'none';
+            showToast('📲 App instalada correctamente');
         });
     }
 

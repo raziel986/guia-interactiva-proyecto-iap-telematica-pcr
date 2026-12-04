@@ -7,8 +7,8 @@
     let wizDraft = {
         linea: 1,
         escenario: 'Comunitario',
-        entidad: 'Consejo Comunal "Los Samanes"',
-        ubicacion: 'Parroquia Los Samanes, Maracay, Edo. Aragua',
+        entidad: '',
+        ubicacion: '',
         titulo: '',
         docente: '',
         fechaInicio: '2026-02-01',

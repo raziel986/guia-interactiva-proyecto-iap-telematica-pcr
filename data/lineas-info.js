@@ -18,7 +18,7 @@
         const info = LINEAS_INFO[Number(ln) - 1] || LINEAS_INFO[0];
         if (esc === info.esc) return info.lugar;
         return esc === 'Institucional'
-            ? (info.lugarInst || 'E.T.C. "Pedro Curiel Ramírez"')
-            : (info.lugarCom || 'Consejo Comunal "Los Samanes"');
+            ? (info.lugarInst || '')
+            : (info.lugarCom || '');
     };
 })(window);
