@@ -451,3 +451,21 @@
 @media (max-width: 768px) {
     #dryDesc, #dryAcuerdos { font-size: 16px; }
 }
+
+/* ===== Presentación del Reporte de Avance ===== */
+#reportContent h2, .report-print h2 {
+    color: #0f294a; font-size: 1.2rem; margin: 0 0 6px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0;
+}
+#reportContent h3, .report-print h3 {
+    color: #004b8d; font-size: 1rem; margin: 18px 0 8px; padding: 6px 10px;
+    background: #f1f5f9; border-left: 4px solid #004b8d; border-radius: 0 6px 6px 0;
+}
+#reportContent ul, .report-print ul {
+    margin: 6px 0 14px; padding-left: 22px; list-style-position: outside;
+}
+#reportContent li, .report-print li {
+    margin-bottom: 6px; line-height: 1.5; color: #334155; font-size: 0.86rem;
+}
+#reportContent p, .report-print p {
+    margin: 8px 0 4px; font-size: 0.88rem; color: #1e293b;
+}

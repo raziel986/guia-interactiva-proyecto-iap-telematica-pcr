@@ -485,7 +485,8 @@
         initPWA();
         const hashMatch = window.location.hash.match(/^#L([1-8])$/);
         const onbd = g.GuiaStore.getState(g.GuiaStore.K_ONBOARD, null);
-        const startLine = hashMatch ? Number(hashMatch[1]) : ((onbd && onbd.completado && onbd.linea) ? Number(onbd.linea) : 1);
+        const rawLine = hashMatch ? Number(hashMatch[1]) : ((onbd && onbd.completado && onbd.linea) ? Number(onbd.linea) : 1);
+        const startLine = Math.max(1, Math.min(6, rawLine));
         selectLinea(startLine, true, () => {
             if (!onbd || !onbd.completado || onbd.skipped) g.GuiaWizard.openWizard(1);
             else g.GuiaModals.tryImportSyncFromHash();

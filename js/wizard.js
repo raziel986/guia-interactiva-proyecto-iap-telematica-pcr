@@ -164,6 +164,8 @@
                     <button type="button" class="wiz-opt ${wizDraft.linea === l.id ? 'selected' : ''}" data-wiz-linea="${l.id}">
                         <strong>Línea ${l.id} · ${escapeHTML(l.nombre)}</strong>
                         <span>${l.esc === 'Comunitario' ? '🏘️' : '🏫'} ${escapeHTML(l.esc)} · ${escapeHTML(l.lugar)}</span>
+                        <span style="margin-top:4px;color:#334155;">${escapeHTML(l.descripcion || '')}</span>
+                        <span style="margin-top:3px;color:#0f766e;"><strong>Alcance:</strong> ${escapeHTML(l.alcance || '')}</span>
                     </button>`).join('')}</div>`;
         } else if (wizStep === 2) {
             body.innerHTML = `<h3>Paso 2: Escenario y Contexto de Aplicación</h3>
