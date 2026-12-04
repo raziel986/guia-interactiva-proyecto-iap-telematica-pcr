@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'guia-telematica-v3-';
-const CACHE_NAME = CACHE_PREFIX + '14';
+const CACHE_NAME = CACHE_PREFIX + '17';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -17,7 +17,7 @@ const PRECACHE_URLS = [
   './vendor/qrcode/qrcode.js',
   './vendor/shepherd/shepherd.css',
   './vendor/shepherd/theme.css',
-  './vendor/shepherd/shepherd.mjs',
+  './vendor/shepherd/shepherd.js',
   './css/main.css',
   './css/components.css',
   './data/lineas-info.js',

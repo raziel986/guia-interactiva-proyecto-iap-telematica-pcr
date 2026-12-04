@@ -1,9 +1,14 @@
-import Shepherd from '../vendor/shepherd/shepherd.mjs';
+(function (g) {
+    'use strict';
 
-const K_TOUR_DONE = 'guiaTelematicaV3_tourDone';
+    const K_TOUR_DONE = 'guiaTelematicaV3_tourDone';
 
-function startTour() {
-    if (typeof Shepherd === 'undefined') return;
+    function startTour() {
+        const Shepherd = g.Shepherd;
+        if (typeof Shepherd === 'undefined') {
+            g.GuiaApp?.showToast('⚠️ No se pudo cargar el tutorial');
+            return;
+        }
 
     const tour = new Shepherd.Tour({
         useModalOverlay: true,
@@ -79,5 +84,6 @@ function maybeStartFirstUseTour() {
     startTour();
 }
 
-window.GuiaTour = { startTour, maybeStartFirstUseTour };
+    g.GuiaTour = { startTour, maybeStartFirstUseTour };
+})(window);
 

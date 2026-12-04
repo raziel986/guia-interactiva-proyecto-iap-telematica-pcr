@@ -177,7 +177,7 @@
                 </div>
                 <div class="wiz-form">
                     <div class="wiz-field"><label for="wizEntidad">Nombre de la comunidad o institución <span class="wiz-req">*</span></label><input id="wizEntidad" class="${inv('wizEntidad')}" value="${escapeHTML(wizDraft.entidad)}" placeholder="Ej. Consejo Comunal Los Samanes" required></div>
-                    <div class="wiz-field"><label for="wizUbicacion">Ubicación (parroquia, municipio, estado) <span class="wiz-req">*</span></label><input id="wizUbicacion" class="${inv('wizUbicacion')}" value="${escapeHTML(wizDraft.ubicacion)}" placeholder="Ej. Parroquia Los Samanes, Maracay, Aragua" required></div>
+                    <div class="wiz-field"><label for="wizUbicacion">Ubicación (parroquia, municipio, estado) <span class="wiz-req">*</span></label><input id="wizUbicacion" class="${inv('wizUbicacion')}" value="${escapeHTML(wizDraft.ubicacion)}" placeholder="Ej. Coro, estado Falcón" required></div>
                 </div>`;
         } else if (wizStep === 3) {
             const list = studentsOf(wizDraft.linea);
