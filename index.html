@@ -26,31 +26,44 @@
     <p class="credits"><strong>Autor:</strong> Licdo. Carlos Noguera &mdash; E.T.C. "Pedro Curiel Ramírez" &nbsp;|&nbsp; Estructura de 7 fases: <strong>Dra. Yaritza Munello</strong></p>
 </header>
 
-<div class="topbar">
-    <div class="topbar-inner">
-        <div class="search-wrap">
-            <input type="search" id="searchInput" placeholder="Buscar en la línea activa (ej. VLAN, SCRUM, SLA, Ley)...">
-            <button type="button" class="search-clear" id="searchClear" data-action="clear-search">✕</button>
-        </div>
-        <div class="topbar-actions">
-            <button type="button" class="btn-ui accent" data-action="open-wizard">🧙 Asistente</button>
-            <button type="button" class="btn-ui" data-action="toggle-marco">🧭 Marco Común IAP</button>
-            <button type="button" class="btn-ui" id="btnExpandir" data-action="toggle-todas">📖 Expandir todas las fases</button>
-            <button type="button" class="btn-ui ghost" data-action="open-students">👥 Estudiantes</button>
-            <button type="button" class="btn-ui accent" data-action="open-gantt">📊 Gantt</button>
-            <button type="button" class="btn-ui ghost" data-action="open-report">📋 Reporte de avance</button>
-            <button type="button" class="btn-ui ghost" data-action="open-rubric">📝 Rúbrica Tutor</button>
-            <button type="button" class="btn-ui accent" data-action="open-defense">📽️ Modo Defensa</button>
-            <button type="button" class="btn-ui ghost" data-action="open-backup">💾 Respaldo</button>
-            <button type="button" class="btn-ui ghost" data-action="open-qr">📱 QR</button>
-            <button type="button" class="btn-ui ghost" data-action="start-tour">❓ Tutorial</button>
-            <button type="button" class="btn-ui accent" id="btnInstallPwa" data-action="install-pwa" style="display:none;">📲 Instalar App</button>
-            <button type="button" class="btn-ui primary" data-action="print-line">🖨️ Imprimir línea actual</button>
-        </div>
+<div class="mobile-navbar">
+    <button type="button" class="sidebar-toggle-btn" id="sidebarToggleBtn" data-action="toggle-sidebar" aria-label="Abrir menú" aria-expanded="false">☰ Menú</button>
+    <div class="search-wrap">
+        <input type="search" id="searchInput" placeholder="Buscar en la línea activa (ej. VLAN, SCRUM, SLA, Ley)...">
+        <button type="button" class="search-clear" id="searchClear" data-action="clear-search">✕</button>
     </div>
 </div>
 
-<div class="container">
+<div class="sidebar-backdrop" id="sidebarBackdrop" data-action="close-sidebar"></div>
+
+<div class="app-shell">
+    <aside class="sidebar" id="appSidebar" aria-label="Menú principal">
+        <div class="sidebar-head">
+            <span class="sidebar-brand">📡 Guía IAP v3</span>
+            <button type="button" class="sidebar-close-btn" data-action="close-sidebar" aria-label="Cerrar menú">✕</button>
+        </div>
+        <nav class="sidebar-nav">
+            <div class="sidebar-group">Proyecto</div>
+            <button type="button" class="nav-item accent" data-action="open-wizard">🧙 Asistente</button>
+            <button type="button" class="nav-item" data-action="toggle-marco">🧭 Marco Común IAP</button>
+            <button type="button" class="nav-item" id="btnExpandir" data-action="toggle-todas">📖 Expandir todas las fases</button>
+            <div class="sidebar-group">Gestión y Seguimiento</div>
+            <button type="button" class="nav-item" data-action="open-students">👥 Estudiantes</button>
+            <button type="button" class="nav-item accent" data-action="open-gantt">📊 Gantt</button>
+            <button type="button" class="nav-item" data-action="open-report">📋 Reporte de avance</button>
+            <button type="button" class="nav-item" data-action="open-rubric">📝 Rúbrica Tutor</button>
+            <button type="button" class="nav-item accent" data-action="open-defense">📽️ Modo Defensa</button>
+            <div class="sidebar-group">Sincronización y Ayuda</div>
+            <button type="button" class="nav-item" data-action="open-backup">💾 Respaldo</button>
+            <button type="button" class="nav-item" data-action="open-qr">📱 QR</button>
+            <button type="button" class="nav-item" data-action="start-tour">❓ Tutorial</button>
+            <button type="button" class="nav-item accent" id="btnInstallPwa" data-action="install-pwa" style="display:none;">📲 Instalar App</button>
+            <button type="button" class="nav-item primary" data-action="print-line">🖨️ Imprimir línea actual</button>
+        </nav>
+    </aside>
+
+    <div class="app-main">
+        <div class="container">
     <div class="project-banner" id="projectBanner">
         <div class="pb-main">
             <div class="pb-badge" id="pbLineaBadge">Línea 1</div>
@@ -135,6 +148,8 @@
 
     <div class="search-status" id="searchStatus"></div>
     <main id="linesContainer" aria-live="polite"></main>
+        </div>
+    </div>
 </div>
 
 <button type="button" class="scroll-top" id="scrollTopBtn" data-action="scroll-top" title="Volver arriba">↑</button>

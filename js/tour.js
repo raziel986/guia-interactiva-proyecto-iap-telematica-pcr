@@ -41,9 +41,9 @@
 
     tour.addStep({
         id: 'step-topbar',
-        title: '🧰 Buscador y Herramientas',
-        text: 'Usa el buscador para encontrar temas al instante y accede a <b>Estudiantes</b>, <b>Gantt</b>, <b>Reporte</b>, <b>Rúbrica Tutor</b>, <b>Modo Defensa</b>, <b>Respaldo</b> y <b>QR</b>.',
-        attachTo: { element: '.topbar-inner', on: 'bottom' },
+        title: '🧰 Buscador y Menú Lateral',
+        text: 'Usa el buscador para encontrar temas al instante y abre el menú lateral para acceder a <b>Estudiantes</b>, <b>Gantt</b>, <b>Reporte</b>, <b>Rúbrica Tutor</b>, <b>Modo Defensa</b>, <b>Respaldo</b> y <b>QR</b>.',
+        attachTo: { element: '.mobile-navbar', on: 'bottom' },
         buttons: [backBtn, nextBtn]
     });
 

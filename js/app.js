@@ -307,6 +307,26 @@
                 else if (act === 'open-gantt') g.GuiaModals.openGanttModal();
                 else if (act === 'open-report') g.GuiaModals.openReportModal();
                 else if (act === 'open-backup') g.GuiaModals.openBackupModal();
+                else if (act === 'toggle-sidebar') {
+                    const sb = document.getElementById('appSidebar');
+                    const bd = document.getElementById('sidebarBackdrop');
+                    const btn = document.getElementById('sidebarToggleBtn');
+                    const open = sb ? !sb.classList.contains('open') : false;
+                    sb?.classList.toggle('open', open);
+                    bd?.classList.toggle('open', open);
+                    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                    return;
+                } else if (act === 'close-sidebar') {
+                    document.getElementById('appSidebar')?.classList.remove('open');
+                    document.getElementById('sidebarBackdrop')?.classList.remove('open');
+                    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', 'false');
+                    return;
+                }
+                if (actBtn.closest('#appSidebar')) {
+                    document.getElementById('appSidebar')?.classList.remove('open');
+                    document.getElementById('sidebarBackdrop')?.classList.remove('open');
+                    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', 'false');
+                }
                 else if (act === 'start-tour') g.GuiaTour?.startTour?.();
                 else if (act === 'open-qr') g.GuiaModals.openQrModal('sync');
                 else if (act === 'qr-download') g.GuiaModals.downloadQrPng();

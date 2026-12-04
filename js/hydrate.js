@@ -119,6 +119,13 @@
         applyTextScenarioRewrite(container, ln, esc, customEnt);
         renderPhaseChecklists(container, ln);
 
+        container.querySelectorAll('.fase-header').forEach(header => {
+            header.setAttribute('role', 'button');
+            header.setAttribute('tabindex', '0');
+            header.setAttribute('aria-expanded', header.parentElement.classList.contains('open') ? 'true' : 'false');
+        });
+    }
+
     function renderPhaseChecklists(container, ln) {
         if (!container) return;
         const {
@@ -182,13 +189,6 @@
         if (g.GuiaApp && typeof g.GuiaApp.applyChecksForActive === 'function') {
             g.GuiaApp.applyChecksForActive(Number(ln));
         }
-    }
-
-        container.querySelectorAll('.fase-header').forEach(header => {
-            header.setAttribute('role', 'button');
-            header.setAttribute('tabindex', '0');
-            header.setAttribute('aria-expanded', header.parentElement.classList.contains('open') ? 'true' : 'false');
-        });
     }
 
     function mountLinea(num, onReady) {
