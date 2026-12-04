@@ -175,7 +175,7 @@
                 <input id="newCedula" placeholder="Cédula">
                 <button type="button" class="mini-btn ok" data-action="add-student">+ Agregar</button>
             </div>
-            <table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="studentRows"></tbody></table>
+            <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Activo</th><th>Acciones</th></tr></thead><tbody id="studentRows"></tbody></table></div>
             <p class="modal-note">El estudiante activo es quien marca la lista de chequeo. Su avance se guarda automáticamente en localStorage.</p>
         </div>
     </div>
@@ -194,7 +194,7 @@
                 </div>
             </div>
             <div class="gantt-svg-wrap"><svg id="frappeGanttSvg"></svg></div>
-            <table class="gantt-table"><thead><tr><th>Fase</th><th>Inicio (sem)</th><th>Semanas</th><th>Fechas estimadas</th><th>Avance grupo</th></tr></thead><tbody id="ganttRows"></tbody></table>
+            <div class="tbl-wrap"><table class="gantt-table"><thead><tr><th>Fase</th><th>Inicio (sem)</th><th>Semanas</th><th>Fechas estimadas</th><th>Avance grupo</th></tr></thead><tbody id="ganttRows"></tbody></table></div>
             <p class="modal-note">Arrastra o redimensiona las barras en el gráfico superior, o ajusta las semanas en la tabla. Todo se guarda en localStorage.</p>
         </div>
     </div>

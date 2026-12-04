@@ -107,9 +107,9 @@
                     <input id="wizStudNombre" placeholder="Nombre"><input id="wizStudApellido" placeholder="Apellido"><input id="wizStudCedula" placeholder="Cédula">
                     <button type="button" class="mini-btn ok" data-action="wiz-add-student">+ Agregar</button>
                 </div>
-                <table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Acción</th></tr></thead><tbody>
+                <div class="tbl-wrap"><table class="student-table"><thead><tr><th>Nombre</th><th>Apellido</th><th>Cédula</th><th>Acción</th></tr></thead><tbody>
                 ${list.length ? list.map(s => `<tr><td>${escapeHTML(s.nombre)}</td><td>${escapeHTML(s.apellido)}</td><td>${escapeHTML(s.cedula || '-')}</td><td><button type="button" class="mini-btn danger" data-wiz-rm-stud="${s.id}">Quitar</button></td></tr>`).join('') : '<tr><td colspan="4">Aún no hay integrantes registrados (opcional, puedes agregarlos ahora o luego en "Estudiantes").</td></tr>'}
-                </tbody></table>`;
+                </tbody></table></div>`;
         } else if (wizStep === 4) {
             const info = LINEAS_INFO[wizDraft.linea - 1];
             body.innerHTML = `<h3>Paso 4: Datos del Proyecto y Horizonte Temporal</h3>

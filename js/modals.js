@@ -125,7 +125,7 @@
         if (!list.length) {
             return `<h2>Reporte de avance — Línea ${ln}</h2>${headerMeta}<p>No hay estudiantes registrados en esta línea. Agrega al menos un estudiante en "Estudiantes" o en el "Asistente" para generar el reporte nominal.</p>`;
         }
-        let h = `<h2>Reporte de avance — Línea ${ln}</h2>${headerMeta}<table class="report-table"><thead><tr><th>Estudiante</th><th>Cédula</th>${FASES.map((_, i) => `<th>F${i + 1}</th>`).join('')}<th>Global</th></tr></thead><tbody>`;
+        let h = `<h2>Reporte de avance — Línea ${ln}</h2>${headerMeta}<div class="tbl-wrap"><table class="report-table"><thead><tr><th>Estudiante</th><th>Cédula</th>${FASES.map((_, i) => `<th>F${i + 1}</th>`).join('')}<th>Global</th></tr></thead><tbody>`;
         list.forEach(s => {
             let totalDone = 0, totalAll = 0;
             const cells = FASES.map((_, i) => {
@@ -137,7 +137,7 @@
             const gp = totalAll ? Math.round(totalDone / totalAll * 100) : 0;
             h += `<tr><td>${escapeHTML(s.nombre)} ${escapeHTML(s.apellido)}</td><td>${escapeHTML(s.cedula || '-')}</td>${cells}<td><strong>${gp}%</strong></td></tr>`;
         });
-        h += '</tbody></table><h3>Avance por fase (detalle de criterios)</h3>';
+        h += '</tbody></table></div><h3>Avance por fase (detalle de criterios)</h3>';
         FASES.forEach((f, i) => {
             const fn = i + 1, gs = groupStats(ln, fn);
             const items = getChecklistItems(ln, fn);
