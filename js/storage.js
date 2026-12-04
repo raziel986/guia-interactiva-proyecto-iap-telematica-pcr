@@ -11,6 +11,7 @@
     const K_AUDIT = 'guiaTelematicaV3_audit';
     const K_RUBRIC = 'guiaTelematicaV3_rubric';
     const K_DEVICE_USER = 'guiaTelematicaV3_deviceUser';
+    const K_DIARY = 'guiaTelematicaV3_diary';
 
     function getState(k, fallback) {
         try {
@@ -560,6 +561,19 @@
             saveChecks(ln, sid, locSaved);
         });
 
+        // Merge diary entries without duplicates
+        const incDiary = (d.diary && d.diary[ln]) || [];
+        if (incDiary.length) {
+            const allD = getState(K_DIARY, {});
+            const locD = (allD[ln] || []).slice();
+            incDiary.forEach(de => {
+                if (de && de.id && !locD.some(x => x.id === de.id)) locD.push(de);
+            });
+            locD.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+            allD[ln] = locD;
+            setState(K_DIARY, allD);
+        }
+
         const who = preview.exportedBy ? preview.exportedBy.nombre : 'Compañero';
         logAudit(ln, 'Acoplamiento', `Paquete de ${who}: +${preview.newContribsCount} aportes, +${preview.updatedActsCount} actividades.`);
 
@@ -605,6 +619,27 @@
         setState(K_RUBRIC, all);
     }
 
+    function diaryOf(ln) {
+        return getState(K_DIARY, {})[String(ln)] || [];
+    }
+
+    function addDiaryEntry(ln, entry) {
+        const all = getState(K_DIARY, {});
+        const key = String(ln);
+        const list = all[key] || [];
+        list.unshift(Object.assign({ id: 'dry_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), createdAt: new Date().toISOString() }, entry));
+        all[key] = list;
+        setState(K_DIARY, all);
+        return list;
+    }
+
+    function deleteDiaryEntry(ln, entryId) {
+        const all = getState(K_DIARY, {});
+        const key = String(ln);
+        all[key] = (all[key] || []).filter(e => e.id !== entryId);
+        setState(K_DIARY, all);
+    }
+
     function computeActivityStatus(act) {
         const av = Math.max(0, Math.min(100, Number(act.avance) || 0));
         if (av >= 100) return { key: 'done', label: 'Completada' };
@@ -627,7 +662,7 @@
     }
 
     g.GuiaStore = {
-        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC, K_DEVICE_USER,
+        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC, K_DEVICE_USER, K_DIARY,
         getState, setState, uid, escapeHTML, migrateState,
         getActiveScenario, studentsOf, deviceUserOf, setDeviceUser, activeId, checksOf, saveChecks,
         phaseStats, groupStats, leaderOf, setLeader, ensureTeamProjectId,
@@ -637,6 +672,7 @@
         checksMetaOf, getPhaseActivities, getAllowedContributorsForActivity,
         getCheckMeta, setCheckActivity, setCheckEvidence, toggleCheckContributor, syncActivityProgressFromChecks,
         auditOf, logAudit, rubricDefault, rubricOf, saveRubric,
+        diaryOf, addDiaryEntry, deleteDiaryEntry,
         previewMergePackage, applyMergePackage,
         computeActivityStatus, weightedGanttProgress
     };

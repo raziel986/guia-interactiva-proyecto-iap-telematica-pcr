@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Guía Telemática Adaptada v3 — Proyectos IAP",
   "short_name": "Guía IAP v3",
-  "description": "Guía interactiva PNFI en Telemática para formular, diseñar, ejecutar y evaluar proyectos IAP en las 8 líneas de investigación.",
+  "description": "Guía interactiva Mención Telemática para formular, diseñar, ejecutar y evaluar proyectos IAP en las 8 líneas de investigación.",
   "start_url": "./index.html?utm_source=pwa",
   "scope": "./",
   "display": "standalone",

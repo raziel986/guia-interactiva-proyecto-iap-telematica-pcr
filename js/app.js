@@ -248,6 +248,9 @@
             const gDel = t.closest('[data-gantt-del]');
             if (gDel) { g.GuiaGantt.deleteActivity(gDel.dataset.ganttDel); return; }
 
+            const dryDel = t.closest('[data-diary-del]');
+            if (dryDel) { g.GuiaModals.deleteDiaryEntryUI(dryDel.dataset.diaryDel); return; }
+
             const openGanttFase = t.closest('[data-open-gantt-fase]');
             if (openGanttFase) {
                 g.GuiaModals.openGanttModal(Number(openGanttFase.dataset.openGanttFase));
@@ -333,6 +336,9 @@
                 }
                 else if (act === 'open-rubric') g.GuiaModals.openRubricModal();
                 else if (act === 'save-rubric') g.GuiaModals.saveRubricFromUI();
+                else if (act === 'open-diary') g.GuiaModals.openDiaryModal();
+                else if (act === 'save-diary') g.GuiaModals.saveDiaryFromUI();
+                else if (act === 'diary-dictate') g.GuiaModals.toggleVoiceDictation(actBtn.dataset.voiceTarget, actBtn);
                 else if (act === 'open-defense') g.GuiaModals.openDefenseModal();
                 else if (act === 'defense-prev') g.GuiaModals.stepDefenseSlide(-1);
                 else if (act === 'defense-next') g.GuiaModals.stepDefenseSlide(1);

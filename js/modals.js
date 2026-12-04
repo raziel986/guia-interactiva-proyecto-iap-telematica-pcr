@@ -11,6 +11,8 @@
     let qrScanTimer = null;
     let qrAnimTimer = null;
     let qrRxBuffer = { sid: '', total: 0, parts: {} };
+    let activeRecognition = null;
+    let activeVoiceBtn = null;
 
     function openModal(id) {
         g.GuiaStore.migrateState();
@@ -19,6 +21,11 @@
     }
     function closeModal(id) {
         if (id === 'qrModal') stopQrCamera();
+        if (id === 'diaryModal' && activeRecognition) {
+            try { activeRecognition.stop(); } catch (e) {}
+            activeRecognition = null;
+            activeVoiceBtn = null;
+        }
         document.getElementById(id)?.classList.remove('open');
     }
 
@@ -71,6 +78,7 @@
     }
     function openRubricModal() { renderRubric(); openModal('rubricModal'); }
     function openDefenseModal() { defenseSlideIdx = 1; renderDefenseSlide(); openModal('defenseModal'); }
+    function openDiaryModal() { renderDiary(); openModal('diaryModal'); }
 
     function renderStudents() {
         const { studentsOf, activeId, leaderOf, escapeHTML } = g.GuiaStore;
@@ -265,6 +273,18 @@
             h += '</ul>';
         });
 
+        h += `<h3>4. Diario de Campo y Reuniones</h3>`;
+        const diaryList = g.GuiaStore.diaryOf(ln);
+        if (!diaryList.length) {
+            h += `<p style="font-size:0.84rem;color:#64748b;">Sin registros en el Diario de Campo.</p>`;
+        } else {
+            h += `<div class="tbl-wrap"><table class="report-table"><thead><tr><th>Fecha</th><th>Fase</th><th>Tipo</th><th>Lugar</th><th>Descripción</th><th>Acuerdos</th><th>Autor</th></tr></thead><tbody>`;
+            diaryList.forEach(d => {
+                h += `<tr><td>${escapeHTML(d.fecha)}</td><td>F${d.fase}</td><td>${escapeHTML(d.tipo)}</td><td>${escapeHTML(d.lugar || '-')}</td><td>${escapeHTML(d.descripcion)}</td><td>${escapeHTML(d.acuerdos || '-')}</td><td>${escapeHTML(d.autor || '-')}</td></tr>`;
+            });
+            h += `</tbody></table></div>`;
+        }
+
         h += `<div class="report-signatures"><div>___________________________<br><strong>${leader ? escapeHTML(leader.nombre + ' ' + leader.apellido) : 'Líder de grupo'}</strong><br>Líder de Grupo IAP</div><div>___________________________<br><strong>${escapeHTML((onbd && onbd.docente) || 'Tutor(a) / Docente Asesor')}</strong><br>Tutor Académico</div></div>`;
         return h;
     }
@@ -458,7 +478,7 @@
         doc.setTextColor(255, 255, 255);
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(13);
-        doc.text('REPORTE DE AVANCE Y CRONOGRAMA IAP — PNFI TELEMÁTICA', margin, 11);
+        doc.text('REPORTE DE AVANCE Y CRONOGRAMA IAP — MENCIÓN TELEMÁTICA', margin, 11);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(9.2);
         doc.text(`Línea ${ln}: ${info.nombre} · Escenario: ${esc}`, margin, 19);
@@ -572,6 +592,19 @@
             y += 1.5;
         });
 
+        // Diario de Campo en PDF
+        const diaryList = g.GuiaStore.diaryOf(ln);
+        if (diaryList.length) {
+            ensureSpace(16);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10.5);
+            doc.setTextColor(0, 75, 141);
+            doc.text('4. Diario de Campo y Reuniones', margin, y);
+            y += 4;
+            const dRows = diaryList.map(d => [d.fecha, `F${d.fase}`, d.tipo, d.lugar || '-', d.descripcion, d.acuerdos || '-']);
+            drawTable(['Fecha', 'Fase', 'Tipo', 'Lugar', 'Descripción', 'Acuerdos'], [20, 12, 28, 24, 56, 46], dRows);
+        }
+
         // Firmas
         ensureSpace(24);
         y += 6;
@@ -620,7 +653,8 @@
                 checksMeta: getState(K_CHECKS_META, {}),
                 gantt: getState(K_GANTT, {}),
                 audit: getState(K_AUDIT, {}),
-                rubric: getState(K_RUBRIC, {})
+                rubric: getState(K_RUBRIC, {}),
+                diary: getState(g.GuiaStore.K_DIARY, {})
             }
         };
     }
@@ -1088,7 +1122,7 @@
         if (cnt) cnt.textContent = `Diapositiva ${defenseSlideIdx} de 5`;
 
         if (defenseSlideIdx === 1) {
-            host.innerHTML = `<div class="def-cover"><span class="def-badge">PNFI en Telemática · Línea ${ln}</span>` +
+            host.innerHTML = `<div class="def-cover"><span class="def-badge">Mención Telemática · Línea ${ln}</span>` +
                 `<h2>${escapeHTML(titulo)}</h2>` +
                 `<p class="def-sub">Escenario ${escapeHTML(esc)} · ${escapeHTML(entidad)}</p>` +
                 `<div class="def-meta-grid">` +
@@ -1127,6 +1161,144 @@
         renderDefenseSlide();
     }
 
+    function renderDiary() {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        document.getElementById('diaryModalLinea').textContent = ln;
+        const body = document.getElementById('diaryBody');
+        if (!body) return;
+        const { diaryOf, escapeHTML } = g.GuiaStore;
+        const { FASES } = g.GuiaData;
+        const list = diaryOf(ln);
+        const today = new Date().toISOString().slice(0, 10);
+
+        body.innerHTML = `
+            <div class="diary-form-card">
+                <div class="act-ed-grid">
+                    <div class="wiz-field"><label for="dryFecha">Fecha</label><input id="dryFecha" type="date" value="${today}"></div>
+                    <div class="wiz-field"><label for="dryTipo">Tipo de registro</label><select id="dryTipo">
+                        <option value="Reunión de equipo">🤝 Reunión de equipo</option>
+                        <option value="Actividad de campo">📍 Actividad de campo</option>
+                        <option value="Asamblea / Mesa técnica">🏛️ Asamblea / Mesa técnica</option>
+                        <option value="Prueba técnica">🔧 Prueba técnica</option>
+                    </select></div>
+                    <div class="wiz-field"><label for="dryFase">Fase</label><select id="dryFase">${FASES.map((n, i) => `<option value="${i + 1}">F${i + 1}. ${escapeHTML(n)}</option>`).join('')}</select></div>
+                    <div class="wiz-field"><label for="dryLugar">Lugar</label><input id="dryLugar" placeholder="Ej. Sede Comunal / Laboratorio"></div>
+                    <div class="wiz-field full">
+                        <div class="diary-lbl-row">
+                            <label for="dryDesc">Descripción de la reunión o actividad</label>
+                            <button type="button" class="mini-btn voice-btn" data-action="diary-dictate" data-voice-target="dryDesc">🎤 Dictar por voz</button>
+                        </div>
+                        <textarea id="dryDesc" rows="3" placeholder="Describe lo realizado o dicta por voz..."></textarea>
+                    </div>
+                    <div class="wiz-field full">
+                        <div class="diary-lbl-row">
+                            <label for="dryAcuerdos">Acuerdos y observaciones</label>
+                            <button type="button" class="mini-btn voice-btn" data-action="diary-dictate" data-voice-target="dryAcuerdos">🎤 Dictar por voz</button>
+                        </div>
+                        <textarea id="dryAcuerdos" rows="2" placeholder="Acuerdos, próximos pasos o dicta por voz..."></textarea>
+                    </div>
+                </div>
+                <div class="field-row" style="margin-top:10px;margin-bottom:0;">
+                    <button type="button" class="mini-btn ok" data-action="save-diary">💾 Guardar en Diario</button>
+                </div>
+            </div>
+            <div class="diary-list">
+                <h4>📚 Registros del Diario (${list.length})</h4>
+                ${list.length ? list.map(e => `
+                    <div class="diary-entry-card">
+                        <div class="diary-entry-head">
+                            <span><strong>${escapeHTML(e.tipo)}</strong> · F${e.fase} · ${escapeHTML(e.fecha)} ${e.lugar ? '· ' + escapeHTML(e.lugar) : ''}</span>
+                            <button type="button" class="mini-btn danger" data-diary-del="${e.id}">✕</button>
+                        </div>
+                        <p class="diary-entry-desc">${escapeHTML(e.descripcion)}</p>
+                        ${e.acuerdos ? `<p class="diary-entry-ac"><strong>Acuerdos:</strong> ${escapeHTML(e.acuerdos)}</p>` : ''}
+                        <div class="diary-entry-meta">Registrado por: ${escapeHTML(e.autor || 'Equipo')}</div>
+                    </div>`).join('') : '<p class="modal-note">Aún no hay registros en el Diario de Campo de esta línea.</p>'}
+            </div>`;
+    }
+
+    function saveDiaryFromUI() {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        const desc = document.getElementById('dryDesc')?.value.trim() || '';
+        if (!desc) { alert('Ingresa o dicta la descripción de la actividad o reunión.'); return; }
+        const { studentsOf, activeId, addDiaryEntry, logAudit } = g.GuiaStore;
+        const stud = studentsOf(ln).find(s => s.id === activeId(ln));
+        const autor = stud ? `${stud.nombre} ${stud.apellido}` : 'Equipo';
+        const tipo = document.getElementById('dryTipo')?.value || 'Actividad de campo';
+        const fase = Number(document.getElementById('dryFase')?.value) || 1;
+        addDiaryEntry(ln, {
+            fecha: document.getElementById('dryFecha')?.value || new Date().toISOString().slice(0, 10),
+            tipo,
+            fase,
+            lugar: document.getElementById('dryLugar')?.value.trim() || '',
+            descripcion: desc,
+            acuerdos: document.getElementById('dryAcuerdos')?.value.trim() || '',
+            autor
+        });
+        logAudit(ln, 'Diario de campo', `${tipo} (F${fase})`, autor);
+        renderDiary();
+        g.GuiaApp?.showToast('📓 Registro guardado en el Diario');
+    }
+
+    function deleteDiaryEntryUI(entryId) {
+        const ln = String(g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1);
+        g.GuiaStore.deleteDiaryEntry(ln, entryId);
+        renderDiary();
+    }
+
+    function toggleVoiceDictation(targetId, btn) {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+            alert('Tu navegador no soporta dictado por voz (Web Speech API). Prueba en Chrome o Edge.');
+            return;
+        }
+        if (activeRecognition) {
+            try { activeRecognition.stop(); } catch (e) {}
+            if (activeVoiceBtn) {
+                activeVoiceBtn.classList.remove('recording');
+                activeVoiceBtn.textContent = '🎤 Dictar por voz';
+            }
+            const same = activeVoiceBtn === btn;
+            activeRecognition = null;
+            activeVoiceBtn = null;
+            if (same) return;
+        }
+
+        const rec = new SR();
+        rec.lang = 'es-VE';
+        rec.interimResults = false;
+        rec.continuous = true;
+        activeRecognition = rec;
+        activeVoiceBtn = btn;
+        btn.classList.add('recording');
+        btn.textContent = '⏹ Detener dictado';
+
+        rec.onresult = (ev) => {
+            const ta = document.getElementById(targetId);
+            if (!ta) return;
+            let text = '';
+            for (let i = ev.resultIndex; i < ev.results.length; i++) {
+                if (ev.results[i].isFinal) text += ev.results[i][0].transcript + ' ';
+            }
+            if (text.trim()) {
+                ta.value = (ta.value ? ta.value.trimEnd() + ' ' : '') + text.trim();
+            }
+        };
+        rec.onerror = () => {
+            btn.classList.remove('recording');
+            btn.textContent = '🎤 Dictar por voz';
+            activeRecognition = null;
+            activeVoiceBtn = null;
+        };
+        rec.onend = () => {
+            btn.classList.remove('recording');
+            btn.textContent = '🎤 Dictar por voz';
+            activeRecognition = null;
+            activeVoiceBtn = null;
+        };
+        rec.start();
+    }
+
     function confirmMergeBackup() {
         if (!pendingMergeData) return;
         const devSel = document.getElementById('mergeDeviceUserSel');
@@ -1156,7 +1328,9 @@
                 if (d.activeStudent && typeof d.activeStudent === 'object') setState(K_ACTIVE, d.activeStudent);
                 if (d.leader && typeof d.leader === 'object') setState(K_LEADER, d.leader);
                 if (d.checks && typeof d.checks === 'object') setState(K_CHECKS, d.checks);
-                if (d.checksMeta && typeof d.checksMeta === 'object') setState(K_CHECKS_META, d.checksMeta);
+                if (d.audit && typeof d.audit === 'object') setState(g.GuiaStore.K_AUDIT, d.audit);
+                if (d.rubric && typeof d.rubric === 'object') setState(g.GuiaStore.K_RUBRIC, d.rubric);
+                if (d.diary && typeof d.diary === 'object') setState(g.GuiaStore.K_DIARY, d.diary);
                 if (d.gantt && typeof d.gantt === 'object') setState(K_GANTT, d.gantt);
 
                 const nextLine = Number((d.onboarding && d.onboarding.linea) || parsed.activeLinea || 1);
@@ -1187,11 +1361,11 @@
 
     g.GuiaModals = {
         openModal, closeModal, renderProjectBanner,
-        openStudentModal, openGanttModal, openReportModal, openBackupModal, openRubricModal, openDefenseModal, openQrModal,
+        openStudentModal, openGanttModal, openReportModal, openBackupModal, openRubricModal, openDefenseModal, openQrModal, openDiaryModal,
         renderStudents, registerStudentRecord, addStudent, removeStudent, setActiveStudent, setLeaderStudent,
         renderReport, printAdvanceReport, exportReportPDF,
         exportBackupJSON, shareSyncLink, tryImportSyncFromHash, importBackupJSON, previewMergeFromFile, confirmMergeBackup, cancelMergePreview,
         renderQrModal, downloadQrPng, copyQrLink, startQrCamera, stopQrCamera, processQrText,
-        saveRubricFromUI, stepDefenseSlide, updatePwaStatusBadge
+        saveRubricFromUI, stepDefenseSlide, saveDiaryFromUI, deleteDiaryEntryUI, toggleVoiceDictation, updatePwaStatusBadge
     };
 })(window);

@@ -22,7 +22,7 @@
 
 <header class="hero">
     <h1>Guía Telemática — Modelo de Proyectos IAP</h1>
-    <p class="subtitle">Modelo integral paso a paso para formular, diseñar, ejecutar y evaluar proyectos de Investigación Acción Participativa en las 8 líneas del PNFI en Telemática.</p>
+    <p class="subtitle">Modelo integral paso a paso para formular, diseñar, ejecutar y evaluar proyectos de Investigación Acción Participativa en las 8 líneas del Mención Telemática.</p>
     <p class="credits"><strong>Autor:</strong> Licdo. Carlos Noguera &mdash; E.T.C. "Pedro Curiel Ramírez" &nbsp;|&nbsp; Estructura de 7 fases: <strong>Dra. Yaritza Munello</strong></p>
 </header>
 
@@ -55,6 +55,7 @@
             <div class="sidebar-group">Gestión y Seguimiento</div>
             <button type="button" class="nav-item" data-action="open-students">👥 Estudiantes</button>
             <button type="button" class="nav-item accent" data-action="open-gantt">📊 Gantt</button>
+            <button type="button" class="nav-item" data-action="open-diary">📓 Diario de campo</button>
             <button type="button" class="nav-item" data-action="open-report">📋 Reporte de avance</button>
             <button type="button" class="nav-item" data-action="open-rubric">📝 Rúbrica Tutor</button>
             <button type="button" class="nav-item accent" data-action="open-defense">📽️ Modo Defensa</button>
@@ -161,7 +162,7 @@
 <div class="toast" id="toast">Plantilla copiada al portapapeles</div>
 
 <footer>
-    <p><strong>Guía Interactiva IAP — PNFI en Telemática (v3 Modular + PWA)</strong></p>
+    <p><strong>Guía Interactiva IAP — Mención Telemática</strong></p>
     <p>© 2026 Licdo. Carlos Noguera — E.T.C. "Pedro Curiel Ramírez". Licencia <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.es" target="_blank" style="color:#004b8d;">Creative Commons BY-NC 4.0</a>.</p>
 </footer>
 
@@ -348,6 +349,13 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="diaryModal" data-backdrop-close="diaryModal">
+    <div class="modal-box" style="max-width:860px;">
+        <div class="modal-head"><h3>📓 Diario de Campo y Actas — Línea <span id="diaryModalLinea"></span></h3><button type="button" class="modal-close" data-close-modal="diaryModal">✕</button></div>
+        <div class="modal-body" id="diaryBody"></div>
     </div>
 </div>
 
