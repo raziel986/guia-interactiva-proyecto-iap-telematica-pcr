@@ -40,6 +40,7 @@
             <button type="button" class="btn-ui ghost" data-action="open-rubric">📝 Rúbrica Tutor</button>
             <button type="button" class="btn-ui accent" data-action="open-defense">📽️ Modo Defensa</button>
             <button type="button" class="btn-ui ghost" data-action="open-backup">💾 Respaldo</button>
+            <button type="button" class="btn-ui ghost" data-action="open-qr">📱 QR</button>
             <button type="button" class="btn-ui accent" id="btnInstallPwa" data-action="install-pwa" style="display:none;">📲 Instalar App</button>
             <button type="button" class="btn-ui primary" data-action="print-line">🖨️ Imprimir línea actual</button>
         </div>
@@ -294,7 +295,42 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="qrModal" data-backdrop-close="qrModal">
+    <div class="modal-box" style="max-width:520px;">
+        <div class="modal-head"><h3>📱 Código QR — Compartir y Acoplar</h3><button type="button" class="modal-close" data-close-modal="qrModal">✕</button></div>
+        <div class="modal-body">
+            <div class="qr-tabs">
+                <button type="button" class="sec-tab-btn active" data-qr-mode="sync">🔄 Acoplar avances</button>
+                <button type="button" class="sec-tab-btn" data-qr-mode="app">📲 Abrir Guía / Línea</button>
+                <button type="button" class="sec-tab-btn" data-qr-mode="scan">📷 Escanear / Pegar</button>
+            </div>
+            <div id="qrDisplayArea" class="qr-display-area">
+                <div id="qrCanvasWrap" class="qr-canvas-wrap"></div>
+                <p id="qrStatusText" class="qr-status-text"></p>
+                <div class="field-row" style="justify-content:center;margin-bottom:0;">
+                    <button type="button" class="mini-btn ok" data-action="qr-download">⬇️ Descargar QR</button>
+                    <button type="button" class="mini-btn" data-action="qr-copy-link">📋 Copiar enlace</button>
+                </div>
+            </div>
+            <div id="qrScanArea" class="qr-scan-area" style="display:none;">
+                <div class="field-row" style="justify-content:center;">
+                    <button type="button" class="mini-btn ok" data-action="qr-start-cam">📷 Activar cámara</button>
+                    <button type="button" class="mini-btn danger" data-action="qr-stop-cam" id="btnQrStopCam" style="display:none;">⏹ Detener</button>
+                </div>
+                <video id="qrVideo" class="qr-video" playsinline muted style="display:none;"></video>
+                <p id="qrScanStatus" class="qr-status-text">Escanea el QR de un compañero o pega su enlace de acoplamiento abajo.</p>
+                <div class="field-row" style="margin-top:8px;margin-bottom:0;">
+                    <input id="qrPasteInput" placeholder="Pega aquí el enlace #sync=... de tu compañero">
+                    <button type="button" class="mini-btn ok" data-action="qr-process-paste">🔄 Acoplar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="report-print" id="printReport"></div>
+
+<script src="vendor/qrcode/qrcode.js"></script>
 
 <script src="vendor/frappe-gantt/frappe-gantt.min.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>

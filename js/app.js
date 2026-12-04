@@ -189,6 +189,9 @@
             const ganttViewBtn = t.closest('[data-gantt-view]');
             if (ganttViewBtn) { g.GuiaGantt.setGanttViewMode(ganttViewBtn.dataset.ganttView); return; }
 
+            const qrModeBtn = t.closest('[data-qr-mode]');
+            if (qrModeBtn) { g.GuiaModals.openQrModal(qrModeBtn.dataset.qrMode); return; }
+
             const faseHdr = t.closest('.fase-header');
             if (faseHdr && faseHdr.parentElement) {
                 faseHdr.parentElement.classList.toggle('open');
@@ -304,6 +307,15 @@
                 else if (act === 'open-gantt') g.GuiaModals.openGanttModal();
                 else if (act === 'open-report') g.GuiaModals.openReportModal();
                 else if (act === 'open-backup') g.GuiaModals.openBackupModal();
+                else if (act === 'open-qr') g.GuiaModals.openQrModal('sync');
+                else if (act === 'qr-download') g.GuiaModals.downloadQrPng();
+                else if (act === 'qr-copy-link') g.GuiaModals.copyQrLink();
+                else if (act === 'qr-start-cam') g.GuiaModals.startQrCamera();
+                else if (act === 'qr-stop-cam') g.GuiaModals.stopQrCamera();
+                else if (act === 'qr-process-paste') {
+                    const v = document.getElementById('qrPasteInput')?.value || '';
+                    if (!g.GuiaModals.processQrText(v)) alert('El enlace pegado no contiene un código de sincronización válido (#sync= o #L).');
+                }
                 else if (act === 'open-rubric') g.GuiaModals.openRubricModal();
                 else if (act === 'save-rubric') g.GuiaModals.saveRubricFromUI();
                 else if (act === 'open-defense') g.GuiaModals.openDefenseModal();

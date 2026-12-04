@@ -6,6 +6,7 @@
   "dependencies": {
     "chart.js": "^4.4.7",
     "frappe-gantt": "^0.6.1",
-    "jspdf": "^4.2.1"
+    "jspdf": "^4.2.1",
+    "qrcode-generator": "^2.0.4"
   }
 }

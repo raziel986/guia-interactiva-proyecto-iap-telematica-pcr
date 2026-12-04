@@ -5,13 +5,20 @@
     let reportTeamChart = null;
     let pendingMergeData = null;
     let defenseSlideIdx = 1;
+    let qrMode = 'sync';
+    let qrCurrentUrl = '';
+    let qrCamStream = null;
+    let qrScanTimer = null;
 
     function openModal(id) {
         g.GuiaStore.migrateState();
         const modal = document.getElementById(id);
         if (modal) modal.classList.add('open');
     }
-    function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+    function closeModal(id) {
+        if (id === 'qrModal') stopQrCamera();
+        document.getElementById(id)?.classList.remove('open');
+    }
 
     function renderProjectBanner() {
         const { getState, studentsOf, activeId, groupStats, K_ONBOARD } = g.GuiaStore;
@@ -50,6 +57,15 @@
     function openGanttModal(initialFase) { g.GuiaGantt.renderGantt(initialFase); openModal('ganttModal'); }
     function openReportModal() { renderReport(); openModal('reportModal'); }
     function openBackupModal() { cancelMergePreview(); renderAuditLog(); updatePwaStatusBadge(); openModal('backupModal'); }
+    function openQrModal(mode) { qrMode = mode || 'sync'; renderQrModal(); openModal('qrModal'); }
+    function stopQrCamera() {
+        if (qrScanTimer) { clearInterval(qrScanTimer); qrScanTimer = null; }
+        if (qrCamStream) { qrCamStream.getTracks().forEach(t => t.stop()); qrCamStream = null; }
+        const v = document.getElementById('qrVideo');
+        if (v) { v.srcObject = null; v.style.display = 'none'; }
+        const b = document.getElementById('btnQrStopCam');
+        if (b) b.style.display = 'none';
+    }
     function openRubricModal() { renderRubric(); openModal('rubricModal'); }
     function openDefenseModal() { defenseSlideIdx = 1; renderDefenseSlide(); openModal('defenseModal'); }
 
@@ -618,23 +634,158 @@
     }
 
     function shareSyncLink() {
+        openQrModal('sync');
+    }
+
+    function buildQrSyncUrl() {
         const payload = buildSyncPayload();
         const jsonStr = JSON.stringify(payload);
         const b64 = btoa(unescape(encodeURIComponent(jsonStr))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
         const baseUrl = location.href.split('#')[0];
-        const shareUrl = `${baseUrl}#sync=${b64}`;
-        if (navigator.share && shareUrl.length < 32000) {
-            navigator.share({
-                title: `Paquete IAP Línea ${payload.activeLinea}`,
-                text: `Avances de ${payload.exportedBy.nombre} para acoplar en la Guía IAP`,
-                url: shareUrl
-            }).catch(() => {});
+        return `${baseUrl}#sync=${b64}`;
+    }
+
+    function renderQrModal() {
+        stopQrCamera();
+        document.querySelectorAll('[data-qr-mode]').forEach(b => b.classList.toggle('active', b.dataset.qrMode === qrMode));
+        const disp = document.getElementById('qrDisplayArea');
+        const scan = document.getElementById('qrScanArea');
+        if (!disp || !scan) return;
+
+        if (qrMode === 'scan') {
+            disp.style.display = 'none';
+            scan.style.display = 'block';
+            return;
+        }
+        disp.style.display = 'block';
+        scan.style.display = 'none';
+
+        const ln = g.GuiaApp ? g.GuiaApp.getActiveLinea() : 1;
+        const baseUrl = location.href.split('#')[0];
+        qrCurrentUrl = (qrMode === 'app') ? `${baseUrl}#L${ln}` : buildQrSyncUrl();
+
+        const wrap = document.getElementById('qrCanvasWrap');
+        const status = document.getElementById('qrStatusText');
+        if (!wrap || typeof g.qrcode !== 'function') {
+            if (wrap) wrap.innerHTML = '<p>Librería QR no disponible.</p>';
+            return;
+        }
+
+        if (qrCurrentUrl.length > 2600) {
+            wrap.innerHTML = '<div class="qr-too-big">⚠️ El paquete es muy grande para un código QR. Usa <strong>Copiar enlace</strong> o <strong>Exportar .json</strong> en Respaldo.</div>';
+            if (status) status.textContent = `Tamaño actual: ${qrCurrentUrl.length} caracteres (máx. ~2600 para QR).`;
+            return;
+        }
+
+        try {
+            const qr = g.qrcode(0, 'L');
+            qr.addData(qrCurrentUrl);
+            qr.make();
+            const count = qr.getModuleCount();
+            const cell = Math.max(3, Math.floor(220 / count));
+            const size = count * cell + 16;
+            const canvas = document.createElement('canvas');
+            canvas.id = 'qrGeneratedCanvas';
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, size, size);
+            ctx.fillStyle = '#0f294a';
+            for (let r = 0; r < count; r++) {
+                for (let c = 0; c < count; c++) {
+                    if (qr.isDark(r, c)) ctx.fillRect(8 + c * cell, 8 + r * cell, cell, cell);
+                }
+            }
+            wrap.innerHTML = '';
+            wrap.appendChild(canvas);
+            if (status) {
+                status.textContent = qrMode === 'app'
+                    ? `Escanea para abrir la Guía IAP en la Línea ${ln}.`
+                    : `Escanea este QR desde otro teléfono para acoplar tus avances de la Línea ${ln}.`;
+            }
+        } catch (e) {
+            wrap.innerHTML = '<div class="qr-too-big">⚠️ No se pudo generar el QR. Usa <strong>Copiar enlace</strong>.</div>';
+        }
+    }
+
+    function downloadQrPng() {
+        const canvas = document.getElementById('qrGeneratedCanvas');
+        if (!canvas) { g.GuiaApp?.showToast('Genera primero un QR válido'); return; }
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `qr-guia-iap-${qrMode}.png`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => a.remove(), 150);
+    }
+
+    function copyQrLink() {
+        if (!qrCurrentUrl) return;
+        if (navigator.share && qrCurrentUrl.length < 32000) {
+            navigator.share({ title: 'Guía IAP Telemática', url: qrCurrentUrl }).catch(() => {});
             return;
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(shareUrl).then(() => g.GuiaApp.showToast('🔗 Enlace de acoplamiento copiado'));
+            navigator.clipboard.writeText(qrCurrentUrl).then(() => g.GuiaApp?.showToast('🔗 Enlace copiado al portapapeles'));
         } else {
-            prompt('Copia este enlace de acoplamiento:', shareUrl);
+            prompt('Copia este enlace:', qrCurrentUrl);
+        }
+    }
+
+    function processQrText(raw) {
+        const txt = String(raw || '').trim();
+        const m = txt.match(/#sync=([A-Za-z0-9\-_]+)/);
+        if (m) {
+            stopQrCamera();
+            closeModal('qrModal');
+            window.location.hash = 'sync=' + m[1];
+            tryImportSyncFromHash();
+            return true;
+        }
+        const lm = txt.match(/#L([1-8])/);
+        if (lm) {
+            stopQrCamera();
+            closeModal('qrModal');
+            g.GuiaApp?.selectLinea(Number(lm[1]), false);
+            return true;
+        }
+        return false;
+    }
+
+    async function startQrCamera() {
+        const video = document.getElementById('qrVideo');
+        const status = document.getElementById('qrScanStatus');
+        const stopBtn = document.getElementById('btnQrStopCam');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            if (status) status.textContent = 'Tu navegador no permite acceso a cámara. Pega el enlace abajo.';
+            return;
+        }
+        if (!('BarcodeDetector' in window)) {
+            if (status) status.textContent = 'Tu navegador no soporta lectura automática de QR; pega el enlace abajo.';
+            return;
+        }
+        try {
+            qrCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            video.srcObject = qrCamStream;
+            video.style.display = 'block';
+            if (stopBtn) stopBtn.style.display = 'inline-block';
+            await video.play();
+            const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+            if (status) status.textContent = 'Apunta la cámara al código QR de tu compañero...';
+            qrScanTimer = setInterval(async () => {
+                if (!qrCamStream || video.readyState < 2) return;
+                try {
+                    const codes = await detector.detect(video);
+                    if (codes && codes.length && codes[0].rawValue) {
+                        if (processQrText(codes[0].rawValue)) {
+                            g.GuiaApp?.showToast('📷 QR leído correctamente');
+                        }
+                    }
+                } catch (e) {}
+            }, 350);
+        } catch (err) {
+            if (status) status.textContent = 'No se pudo abrir la cámara. Verifica permisos o pega el enlace abajo.';
         }
     }
 
@@ -883,10 +1034,11 @@
 
     g.GuiaModals = {
         openModal, closeModal, renderProjectBanner,
-        openStudentModal, openGanttModal, openReportModal, openBackupModal, openRubricModal, openDefenseModal,
+        openStudentModal, openGanttModal, openReportModal, openBackupModal, openRubricModal, openDefenseModal, openQrModal,
         renderStudents, registerStudentRecord, addStudent, removeStudent, setActiveStudent, setLeaderStudent,
         renderReport, printAdvanceReport, exportReportPDF,
         exportBackupJSON, shareSyncLink, tryImportSyncFromHash, importBackupJSON, previewMergeFromFile, confirmMergeBackup, cancelMergePreview,
+        renderQrModal, downloadQrPng, copyQrLink, startQrCamera, stopQrCamera, processQrText,
         saveRubricFromUI, stepDefenseSlide, updatePwaStatusBadge
     };
 })(window);
