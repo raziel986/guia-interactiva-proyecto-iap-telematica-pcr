@@ -10,6 +10,7 @@
     const K_CHECKS_META = 'guiaTelematicaV3_checksMeta';
     const K_AUDIT = 'guiaTelematicaV3_audit';
     const K_RUBRIC = 'guiaTelematicaV3_rubric';
+    const K_DEVICE_USER = 'guiaTelematicaV3_deviceUser';
 
     function getState(k, fallback) {
         try {
@@ -61,9 +62,21 @@
     }
 
     function studentsOf(ln) { return getState(K_STUD, {})[String(ln)] || []; }
-    function activeId(ln) {
-        const a = getState(K_ACTIVE, {})[String(ln)];
+    function deviceUserOf(ln) {
+        const d = getState(K_DEVICE_USER, {})[String(ln)];
         const list = studentsOf(ln);
+        return (d && list.some(s => s.id === d)) ? d : null;
+    }
+    function setDeviceUser(ln, sid) {
+        const all = getState(K_DEVICE_USER, {});
+        all[String(ln)] = sid || null;
+        setState(K_DEVICE_USER, all);
+    }
+    function activeId(ln) {
+        const list = studentsOf(ln);
+        const dev = deviceUserOf(ln);
+        if (dev) return dev;
+        const a = getState(K_ACTIVE, {})[String(ln)];
         return (a && list.some(s => s.id === a)) ? a : (list[0] ? list[0].id : 'default');
     }
     function checksOf(ln, sid) {
@@ -614,9 +627,9 @@
     }
 
     g.GuiaStore = {
-        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC,
+        K_STUD, K_ACTIVE, K_CHECKS, K_GANTT, K_ONBOARD, K_LEADER, K_CHECKS_META, K_AUDIT, K_RUBRIC, K_DEVICE_USER,
         getState, setState, uid, escapeHTML, migrateState,
-        getActiveScenario, studentsOf, activeId, checksOf, saveChecks,
+        getActiveScenario, studentsOf, deviceUserOf, setDeviceUser, activeId, checksOf, saveChecks,
         phaseStats, groupStats, leaderOf, setLeader, ensureTeamProjectId,
         addDaysISO, diffDaysISO, endFromDaysISO,
         ganttOf, ganttDefault, ensureGanttData, saveGanttData,

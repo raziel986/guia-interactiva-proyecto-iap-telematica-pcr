@@ -321,13 +321,7 @@
                     document.getElementById('sidebarBackdrop')?.classList.remove('open');
                     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', 'false');
                     return;
-                }
-                if (actBtn.closest('#appSidebar')) {
-                    document.getElementById('appSidebar')?.classList.remove('open');
-                    document.getElementById('sidebarBackdrop')?.classList.remove('open');
-                    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', 'false');
-                }
-                else if (act === 'start-tour') g.GuiaTour?.startTour?.();
+                } else if (act === 'start-tour') g.GuiaTour?.startTour?.();
                 else if (act === 'open-qr') g.GuiaModals.openQrModal('sync');
                 else if (act === 'qr-download') g.GuiaModals.downloadQrPng();
                 else if (act === 'qr-copy-link') g.GuiaModals.copyQrLink();
@@ -357,6 +351,11 @@
                 else if (act === 'gantt-save-edit') g.GuiaGantt.saveActivityEdit(actBtn.dataset.actId);
                 else if (act === 'confirm-merge') g.GuiaModals.confirmMergeBackup();
                 else if (act === 'cancel-merge') g.GuiaModals.cancelMergePreview();
+                if (actBtn.closest('#appSidebar')) {
+                    document.getElementById('appSidebar')?.classList.remove('open');
+                    document.getElementById('sidebarBackdrop')?.classList.remove('open');
+                    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', 'false');
+                }
                 return;
             }
 

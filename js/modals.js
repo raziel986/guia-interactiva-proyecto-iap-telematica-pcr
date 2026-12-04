@@ -81,7 +81,7 @@
         if (!list.length) { body.innerHTML = '<tr><td colspan="6">Sin estudiantes registrados. Agrega hasta 5.</td></tr>'; return; }
         body.innerHTML = list.map(s =>
             `<tr class="${s.id === sid ? 'active-row' : ''}"><td>${escapeHTML(s.nombre)}</td><td>${escapeHTML(s.apellido)}</td><td>${escapeHTML(s.cedula || '-')}</td>` +
-            `<td><button type="button" class="mini-btn ok" data-stud-act="activate" data-ln="${ln}" data-sid="${s.id}">${s.id === sid ? 'Activo ✓' : 'Activar'}</button></td>` +
+            `<td><button type="button" class="mini-btn ok" data-stud-act="activate" data-ln="${ln}" data-sid="${s.id}">${s.id === sid ? '📱 Este dispositivo ✓' : 'Activar'}</button></td>` +
             `<td><button type="button" class="mini-btn ${s.id === lid ? 'leader-on' : ''}" data-stud-act="leader" data-ln="${ln}" data-sid="${s.id}">${s.id === lid ? '👑 Líder' : 'Designar'}</button></td>` +
             `<td><button type="button" class="mini-btn danger" data-stud-act="remove" data-ln="${ln}" data-sid="${s.id}">Eliminar</button></td></tr>`
         ).join('');
@@ -140,10 +140,11 @@
     }
 
     function setActiveStudent(ln, sid) {
-        const { getState, setState, K_ACTIVE } = g.GuiaStore;
+        const { getState, setState, setDeviceUser, K_ACTIVE } = g.GuiaStore;
         const active = getState(K_ACTIVE, {});
         active[String(ln)] = sid;
         setState(K_ACTIVE, active);
+        setDeviceUser(ln, sid);
         renderStudents();
         g.GuiaApp.applyChecksForActive(Number(ln));
     }
@@ -957,6 +958,11 @@
         const box = document.getElementById('mergePreviewBox');
         if (!box) return;
         const who = res.exportedBy ? `${escapeHTML(res.exportedBy.nombre)} (${res.fromLeader ? '👑 Líder' : 'Integrante'})` : 'Compañero';
+        const incStudents = (parsed.data && parsed.data.students && parsed.data.students[String(res.ln)]) || [];
+        const hasDeviceUser = !!g.GuiaStore.deviceUserOf(res.ln);
+        const deviceSelHtml = (!hasDeviceUser && incStudents.length)
+            ? `<div class="wiz-field" style="margin:8px 0;"><label for="mergeDeviceUserSel">📱 ¿Quién eres tú en este dispositivo?</label><select id="mergeDeviceUserSel">${incStudents.map(s => `<option value="${escapeHTML(s.id)}">${escapeHTML(s.nombre)} ${escapeHTML(s.apellido)}</option>`).join('')}</select></div>`
+            : '';
         box.style.display = 'block';
         box.innerHTML =
             `<div class="merge-head"><strong>🔄 Vista previa de acoplamiento — Línea ${res.ln}</strong></div>` +
@@ -967,6 +973,7 @@
             `<li>Aportes nuevos en lista de verificación: <strong>${res.newContribsCount}</strong></li>` +
             `<li>Actividades/avances del Gantt a actualizar: <strong>${res.updatedActsCount}</strong></li>` +
             `</ul>` +
+            deviceSelHtml +
             `<p class="merge-note">Tu avance local y el de otros compañeros se conservarán sin solaparse.</p>` +
             `<div class="field-row" style="margin-top:8px;margin-bottom:0;">` +
             `<button type="button" class="mini-btn ok" data-action="confirm-merge">✅ Acoplar información</button>` +
@@ -1122,8 +1129,11 @@
 
     function confirmMergeBackup() {
         if (!pendingMergeData) return;
+        const devSel = document.getElementById('mergeDeviceUserSel');
+        const chosenSid = devSel ? devSel.value : null;
         const res = g.GuiaStore.applyMergePackage(pendingMergeData);
         if (!res.valid) { alert(res.error || 'Error al acoplar.'); return; }
+        if (chosenSid) g.GuiaStore.setDeviceUser(res.ln, chosenSid);
         cancelMergePreview();
         closeModal('backupModal');
         g.GuiaApp.selectLinea(Number(res.ln) || 1, true);
